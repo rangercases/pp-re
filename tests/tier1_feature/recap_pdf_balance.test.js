@@ -245,8 +245,8 @@ const rowHFor = (n) => Math.max(n * 3.9, 6.4) + 2.4;
 describe('TC-BAL6: QUALITY SUMMARY bulleted rows have equal top/bottom padding', () => {
   it('TC-BAL6.1: row height formula, right-aligned chip column, bullet on the caption baseline, no table head', () => {
     assert.ok(indexHtml.includes('const rowH = Math.max(lines.length * 3.9, 6.4) + 2.4;'));
-    assert.ok(indexHtml.includes('drawActionChip(W - M - actionChipWidth(meta), y + (rowZoneH - 4.8) / 2, meta);'),
-      'chip stays right-aligned at W - M and is vertically centered in the row zone');
+    assert.ok(indexHtml.includes('drawActionChip(W - M - actionChipWidth(meta), rowBaseY - 3.45, meta);'),
+      'chip stays right-aligned at W - M, anchored to the caption baseline (203c419; previously vertically centered in the row zone)');
     assert.ok(indexHtml.includes("doc.text('\u2022', M, rowBaseY);"), 'bullet shares the caption baseline');
     assert.ok(!indexHtml.includes('drawTableHead'), 'no QS table header since v4.6.4');
     assert.ok(!indexHtml.includes("doc.text('WATCH OUT', M + idxW, y + 3);"), 'no QS column headers since v4.6.4');
