@@ -7218,6 +7218,58 @@
       }
     }
 
+
+    /* Detached flex layout for #tabsWrap so #btnAddModuleTab NEVER overlaps tabs */
+    .tabs-wrap {
+      align-items: center;
+      overflow: hidden !important;
+      gap: 8px;
+    }
+
+    .tabs-scroll {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-x: auto;
+      scroll-behavior: smooth;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      scroll-snap-type: x proximity;
+    }
+
+    .tabs-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tabs {
+      padding-right: 4px !important;
+    }
+
+    .add-module-tab-btn {
+      position: static !important;
+      flex: 0 0 auto;
+      margin-left: 0 !important;
+      background: var(--bg, #ffffff) !important;
+      border-left: 1px solid var(--line) !important;
+      box-shadow: none !important;
+    }
+
+    /* Neutral Pending status for Dimensions */
+    .dim-status-icon.shape-pending {
+      color: #9ca3af;
+    }
+
+    /* Neutral N/A status for Checklist */
+    .apple-seg-btn.active-na {
+      background: #6b7280;
+      color: #ffffff;
+      box-shadow: 0 1px 3px rgba(107, 114, 128, 0.2);
+    }
+
+    .stat-item.na,
+    .stat-dot.na {
+      color: #6b7280;
+    }
+
   </style>
 </head>
 
@@ -7465,7 +7517,17 @@
     </div>
   </div>
   <div id="tabsWrap" class="tabs-wrap" style="display:none">
-    <div class="tabs" id="tabsRow"></div>
+    <div class="tabs-scroll" id="tabsScroll">
+      <div class="tabs" id="tabsRow"></div>
+    </div>
+    <button type="button" class="tab add-module-tab-btn ignore-tab-drag" id="btnAddModuleTab"
+      onclick="event.stopPropagation(); openAddModuleModal('reorder')"
+      title="Manage & Reorder Modules" aria-label="Manage & Reorder Modules">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
   </div>
 
   <!-- HOME SCREEN / LAUNCHER HUB -->
@@ -7691,7 +7753,8 @@
                 <line x1="18" y1="6" x2="6" y2="18"></line>
                 <line x1="6" y1="6" x2="18" y2="18"></line>
               </svg></span><span>Not OK</span></div>
-          <div class="legend-item"><span class="dim-status-icon shape-update"><svg width="13" height="13"
+          <div class="legend-item"><span class="dim-status-icon shape-pending"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2.5"><circle cx="12" cy="12" r="8"/></svg></span><span>Pending</span></div>
+        <div class="legend-item"><span class="dim-status-icon shape-update"><svg width="13" height="13"
                 viewBox="0 0 24 24" fill="none" stroke="#e89020" stroke-width="2.6" stroke-linecap="round"
                 stroke-linejoin="round">
                 <path d="M21 2v6h-6"></path>
@@ -14687,24 +14750,7 @@
         tabsRow.appendChild(d);
       });
 
-      // Tab Settings & Reorder button at the end of tabs (Minimalist Icon Only)
-      const addBtn = document.createElement('button');
-      addBtn.type = 'button';
-      addBtn.className = 'tab add-module-tab-btn ignore-tab-drag';
-      addBtn.id = 'btnAddModuleTab';
-      addBtn.title = 'Manage & Reorder Modules';
-      addBtn.setAttribute('aria-label', 'Manage & Reorder Modules');
-      addBtn.innerHTML = `
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg>
-      `;
-      addBtn.onclick = (e) => {
-        e.stopPropagation();
-        openAddModuleModal('reorder');
-      };
-      tabsRow.appendChild(addBtn);
+      // #btnAddModuleTab is rendered as a detached flex sibling outside #tabsScroll (never overlaps or enters Sortable)
 
       // Kích hoạt Sortable cho các Tab để người dùng kéo thả đổi vị trí module
       if (typeof Sortable !== 'undefined') {
@@ -14752,12 +14798,12 @@
       }
 
       // Horizontal mouse wheel scroll support for tabs
-      const tabsWrapEl = document.getElementById('tabsWrap');
-      if (tabsWrapEl && !tabsWrapEl._wheelAttached) {
-        tabsWrapEl._wheelAttached = true;
-        tabsWrapEl.addEventListener('wheel', (e) => {
-          if (e.deltaY !== 0 && tabsWrapEl.scrollWidth > tabsWrapEl.clientWidth) {
-            tabsWrapEl.scrollLeft += e.deltaY;
+      const tabsScrollEl = document.getElementById('tabsScroll') || document.getElementById('tabsWrap');
+      if (tabsScrollEl && !tabsScrollEl._wheelAttached) {
+        tabsScrollEl._wheelAttached = true;
+        tabsScrollEl.addEventListener('wheel', (e) => {
+          if (e.deltaY !== 0 && tabsScrollEl.scrollWidth > tabsScrollEl.clientWidth) {
+            tabsScrollEl.scrollLeft += e.deltaY;
             e.preventDefault();
           }
         }, { passive: false });
@@ -16222,7 +16268,7 @@
             <input class="dim-name-input" value="${escapeHtml(d.name || '')}" placeholder="DIMENSION NAME..." oninput="updateDimField(${i}, 'name', this.value)" style="margin-bottom:0;">
             <div style="display:inline-flex; align-items:center; gap:4px;">
               <span class="dim-status-icon-badge" id="dimStatusBadge_${i}">
-                ${renderDimStatusShape(d.color || 'color-green')}
+                ${renderDimStatusShape(resolveDimensionColor(d))}
               </span>
             </div>
           </div>
@@ -16230,9 +16276,10 @@
           <div class="dim-row"><label>Drawing</label><div class="dim-measure-group"><input class="dim-value-input" value="${escapeHtml(d.drawing || '')}" placeholder="0" oninput="updateDimField(${i},'drawing',this.value)"><input class="dim-unit-input" data-unit-for="drawing" value="${escapeHtml(d.drawingUnit || d.actualUnit || d.unit || 'mm')}" placeholder="mm" aria-label="Drawing unit" oninput="updateDimField(${i},'drawingUnit',this.value)"></div></div>
           <div class="dim-row"><label>Status</label>
             <select onchange="updateDimField(${i},'color',this.value)">
-              <option value="color-green" ${(d.color === 'color-green' || d.color === 'color-blue' || !d.color) ? 'selected' : ''}>✓ OK</option>
-              <option value="color-red" ${d.color === 'color-red' ? 'selected' : ''}>✗ Not OK</option>
-              <option value="color-orange" ${d.color === 'color-orange' ? 'selected' : ''}>↻ Update Dwg</option>
+              <option value="color-pending" ${resolveDimensionColor(d) === 'color-pending' ? 'selected' : ''}>○ Pending</option>
+              <option value="color-green" ${(resolveDimensionColor(d) === 'color-green' || resolveDimensionColor(d) === 'color-blue') ? 'selected' : ''}>✓ OK</option>
+              <option value="color-red" ${resolveDimensionColor(d) === 'color-red' ? 'selected' : ''}>✗ Not OK</option>
+              <option value="color-orange" ${resolveDimensionColor(d) === 'color-orange' ? 'selected' : ''}>↻ Update Dwg</option>
             </select>
           </div>
         </div>`;
@@ -16351,11 +16398,31 @@
       setDimPhotoLayout(index, 'single');
     }
 
+    function isDimensionMeasured(dimension) {
+      if (!dimension) return false;
+      const actualStr = String(dimension.actual == null ? '' : dimension.actual).trim();
+      const drawingStr = String(dimension.drawing == null ? '' : dimension.drawing).trim();
+      if (!actualStr || !drawingStr) return false;
+      const actual = Number.parseFloat(actualStr);
+      const drawing = Number.parseFloat(drawingStr);
+      if (!Number.isFinite(actual) || !Number.isFinite(drawing)) return false;
+      if (actual === 0 && drawing === 0) return false;
+      return true;
+    }
+
+    function resolveDimensionColor(dimension) {
+      if (!isDimensionMeasured(dimension)) return 'color-pending';
+      const stored = dimension && dimension.color;
+      if (stored === 'color-green' || stored === 'color-blue' || stored === 'color-red' || stored === 'color-orange') {
+        return stored;
+      }
+      return getAutomaticDimensionColor(dimension) || 'color-green';
+    }
+
     function getAutomaticDimensionColor(dimension) {
-      if (!dimension) return null;
+      if (!isDimensionMeasured(dimension)) return null;
       const actual = Number.parseFloat(dimension.actual);
       const drawing = Number.parseFloat(dimension.drawing);
-      if (!Number.isFinite(actual) || !Number.isFinite(drawing)) return null;
 
       const toMm = (val, u) => {
         const unitStr = String(u || '').trim().toLowerCase();
@@ -16418,6 +16485,9 @@
     }
 
     function renderDimStatusShape(color) {
+      if (color === 'color-pending') {
+        return `<span class="dim-status-icon shape-pending" title="Pending"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2.5"><circle cx="12" cy="12" r="8"></circle></svg></span>`;
+      }
       if (color === 'color-red') {
         return `<span class="dim-status-icon shape-not-ok" title="Not OK"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#e24b4b" stroke-width="3.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></span>`;
       }
@@ -16464,15 +16534,14 @@
 
       if (field === 'actual' || field === 'drawing' || field === 'actualUnit' || field === 'drawingUnit') {
         const automaticColor = getAutomaticDimensionColor(dimension);
-        if (automaticColor) {
-          dimension.color = automaticColor;
-          const statusBadge = document.getElementById(`dimStatusBadge_${index}`);
-          if (statusBadge) {
-            statusBadge.innerHTML = renderDimStatusShape(automaticColor);
-          }
-          const statusSelect = document.querySelector(`[data-dim-index="${index}"] .dim-fields select`);
-          if (statusSelect) statusSelect.value = automaticColor;
+        const nextColor = automaticColor || 'color-pending';
+        dimension.color = nextColor;
+        const statusBadge = document.getElementById(`dimStatusBadge_${index}`);
+        if (statusBadge) {
+          statusBadge.innerHTML = renderDimStatusShape(nextColor);
         }
+        const statusSelect = document.querySelector(`[data-dim-index="${index}"] .dim-fields select`);
+        if (statusSelect) statusSelect.value = nextColor;
       }
 
       as();
@@ -16488,7 +16557,7 @@
         drawing: '',
         actualUnit: 'mm',
         drawingUnit: 'mm',
-        color: 'color-green',
+        color: 'color-pending',
         photoLayout: '3:1',
         img: null,
         original: null,
@@ -16501,6 +16570,8 @@
     // Expose helpers globally for test runners and auditor verification
     if (typeof window !== 'undefined') {
       window.getAutomaticDimensionColor = getAutomaticDimensionColor;
+      window.isDimensionMeasured = isDimensionMeasured;
+      window.resolveDimensionColor = resolveDimensionColor;
     }
 
     async function delDimPhoto(index, subType = 'main') {
@@ -17374,10 +17445,10 @@
       // (legacy shapes) keep the plain data count.
       if (report && Array.isArray(report.modules) && report.modules.length &&
           !report.modules.some(m => m && (m.id === 'sec_checklist' || m.type === 'checklist'))) {
-        return { total: 0, passed: 0, failed: 0, pending: 0 };
+        return { total: 0, applicable: 0, passed: 0, failed: 0, na: 0, pending: 0 };
       }
       const groups = (report && Array.isArray(report.checklist)) ? report.checklist : [];
-      let total = 0, passed = 0, failed = 0;
+      let total = 0, passed = 0, failed = 0, na = 0;
       groups.forEach(g => {
         const items = (g && Array.isArray(g.items)) ? g.items : [];
         items.forEach(it => {
@@ -17385,19 +17456,24 @@
           total++;
           if (it.status === 'yes') passed++;
           else if (it.status === 'no') failed++;
+          else if (it.status === 'na') na++;
         });
       });
-      return { total: total, passed: passed, failed: failed, pending: total - passed - failed };
+      const applicable = total - na;
+      return { total: total, applicable: applicable, passed: passed, failed: failed, na: na, pending: applicable - passed - failed };
     }
 
-    // "Checklist: 30/34 passed · 2 failed · 2 pending" — zero-count parts are
-    // omitted, mirroring recapMainTallyText. Empty when the report has no
-    // checklist data at all (callers then skip the line entirely).
+    // "Checklist: 30/34 passed · 2 failed · 2 pending" (with N/A excluded from
+    // the Pass/Fail denominator and listed when > 0). Zero-count parts are
+    // omitted, mirroring recapMainTallyText.
     function recapChecklistTallyText(summary, lang) {
       if (!summary || !summary.total) return '';
       const pick = (vi, en) => lang === 'vi' ? vi : (lang === 'en' ? en : L(vi, en));
-      const parts = [summary.passed + '/' + summary.total + ' ' + pick('đạt', 'passed')];
+      const naCount = Number(summary.na || 0);
+      const denom = (typeof summary.applicable === 'number') ? summary.applicable : (summary.total - naCount);
+      const parts = [summary.passed + '/' + denom + ' ' + pick('đạt', 'passed')];
       if (summary.failed > 0) parts.push(summary.failed + ' ' + pick('không đạt', 'failed'));
+      if (naCount > 0) parts.push(naCount + ' N/A');
       if (summary.pending > 0) parts.push(summary.pending + ' ' + pick('chưa kiểm tra', 'pending'));
       return 'Checklist: ' + parts.join(' · ');
     }
@@ -17762,6 +17838,7 @@
       let totalCriteria = 0;
       let passCount = 0;
       let failCount = 0;
+      let naCount = 0;
       let pendingCount = 0;
 
       D.checklist.forEach(g => {
@@ -17770,12 +17847,14 @@
           totalCriteria++;
           if (item.status === 'yes') passCount++;
           else if (item.status === 'no') failCount++;
+          else if (item.status === 'na') naCount++;
           else pendingCount++;
         });
       });
 
-      const checkedCount = passCount + failCount;
+      const checkedCount = passCount + failCount + naCount;
       const pct = totalCriteria > 0 ? Math.round((checkedCount / totalCriteria) * 100) : 0;
+      const naStatHtml = naCount > 0 ? `<span class="stat-sep">·</span><span class="stat-item na"><span class="stat-dot na">■</span> ${naCount} N/A</span>` : '';
 
       // Render Overview Card
       overviewEl.innerHTML = `
@@ -17789,6 +17868,7 @@
               <span class="stat-item pass"><span class="stat-dot pass">■</span> ${passCount} Passed</span>
               <span class="stat-sep">·</span>
               <span class="stat-item fail"><span class="stat-dot fail">■</span> ${failCount} Failed</span>
+              ${naStatHtml}
               <span class="stat-sep">·</span>
               <span class="stat-item pend"><span class="stat-dot pend">■</span> ${pendingCount} Pending (${pct}%)</span>
             </div>
@@ -17854,6 +17934,7 @@
         (group.items || []).forEach((item, iIdx) => {
           const isYes = item.status === 'yes';
           const isNo = item.status === 'no';
+          const isNa = item.status === 'na';
 
           const rowDiv = document.createElement('div');
           rowDiv.className = 'apple-criterion-row';
@@ -17868,6 +17949,9 @@
               <button class="apple-seg-btn ${isNo ? 'active-no' : ''}" onclick="toggleChecklistStatus(${gIdx}, ${iIdx}, 'no')">
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                 <span>No</span>
+              </button>
+              <button class="apple-seg-btn ${isNa ? 'active-na' : ''}" onclick="toggleChecklistStatus(${gIdx}, ${iIdx}, 'na')">
+                <span>N/A</span>
               </button>
             </div>
             <button class="criterion-del-btn" title="Delete criterion" onclick="removeCriterion(${gIdx}, ${iIdx})"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
@@ -18245,7 +18329,7 @@
           D.dimensions = [];
           for (let i = 0; i < DEFAULT_DIM_FIELDS.length; i++) {
             let f = DEFAULT_DIM_FIELDS[i];
-            let actualVal = '', drawingVal = '', colorVal = 'color-green', imgVal = null, originalVal = null;
+            let actualVal = '', drawingVal = '', colorVal = 'color-pending', imgVal = null, originalVal = null;
 
             if (D.dimData) {
               let oldKey = DIM_MAPPING[f.name] || f.name;
@@ -18253,7 +18337,7 @@
               if (oldData) {
                 actualVal = oldData.actual || '';
                 drawingVal = oldData.drawing || '';
-                colorVal = oldData.color || 'color-green';
+                colorVal = oldData.color || 'color-pending';
                 imgVal = oldData.img || null;
                 originalVal = oldData.original || null;
               }
@@ -18323,7 +18407,7 @@
 
       // Auto-scroll the active tab into center view so headers never get lost
       if (tab) {
-        const wrap = document.getElementById('tabsWrap');
+        const wrap = document.getElementById('tabsScroll') || document.getElementById('tabsWrap');
         if (wrap) {
           const wrapRect = wrap.getBoundingClientRect();
           const tabRect = tab.getBoundingClientRect();
@@ -19090,7 +19174,7 @@
         document.getElementById('homeScreen').classList.remove('active'); document.getElementById('editScreen').classList.add('active');
         ['tabsWrap', 'btnExport', 'btnSaveFile', 'btnUndo', 'btnRedo', 'topbarDivider'].forEach(elemId => {
           const el = document.getElementById(elemId);
-          if (el) el.style.display = elemId === 'tabsWrap' ? 'block' : 'inline-flex';
+          if (el) el.style.display = elemId === 'tabsWrap' ? 'flex' : 'inline-flex';
         });
         const wsSettings = document.getElementById('workspaceSettingsWrap');
         if (wsSettings) wsSettings.style.display = 'none';
@@ -19098,7 +19182,7 @@
         if (btnSel) btnSel.style.display = 'none';
         const btnStyler = document.getElementById('btnStyler');
         if (btnStyler) btnStyler.style.display = 'none';
-        const wrapEl = document.getElementById('tabsWrap');
+        const wrapEl = document.getElementById('tabsScroll') || document.getElementById('tabsWrap');
         if (wrapEl) wrapEl.scrollLeft = 0;
         document.getElementById('saveBar').style.display = 'flex'; updateTopbar(); initTouchSwipeNavigation(); window.scrollTo(0, 0);
         fileEnsureHandle().then(fileUpdateDot).catch(() => { });
@@ -21799,7 +21883,11 @@
             };
 
             const drawDimStatusShapePdf = (shapeType, sx, sy, r = 1.6) => {
-              if (shapeType === 'color-red' || shapeType === 'not_ok') {
+              if (shapeType === 'color-pending' || shapeType === 'pending') {
+                doc.setDrawColor(156, 163, 175);
+                doc.setLineWidth(0.45);
+                doc.circle(sx, sy, r, 'S');
+              } else if (shapeType === 'color-red' || shapeType === 'not_ok') {
                 doc.setDrawColor(226, 75, 74);
                 doc.setLineWidth(0.55);
                 const d = r * 0.85;
@@ -21826,7 +21914,8 @@
               const legendItems = [
                 { type: 'ok', label: 'OK' },
                 { type: 'not_ok', label: 'Not OK' },
-                { type: 'update', label: 'Update Drawing' }
+                { type: 'update', label: 'Update Drawing' },
+                { type: 'pending', label: 'Pending' }
               ];
 
               doc.setFont(fontFam, 'normal');
@@ -21914,7 +22003,8 @@
               doc.setFont(fontFam, 'bold'); doc.setFontSize(8); doc.setTextColor(50, 45, 40);
               doc.text(d.name || 'DIMENSION', dx + 3, fy + 3, { maxWidth: dimSlotW - 12 });
 
-              const statusType = d.color === 'color-red' ? 'not_ok' : d.color === 'color-orange' ? 'update' : 'ok';
+              const effColor = resolveDimensionColor(d);
+              const statusType = effColor === 'color-pending' ? 'pending' : effColor === 'color-red' ? 'not_ok' : effColor === 'color-orange' ? 'update' : 'ok';
               drawDimStatusShapePdf(statusType, dx + dimSlotW - 5, fy + 2, 1.8);
 
               doc.setFont(fontFam, 'normal'); doc.setFontSize(7.5); doc.setTextColor(80, 75, 70);
@@ -22054,10 +22144,11 @@
             y = 28;
 
             const colGroupW = 42;
-            const colItemW = 116;
+            const colItemW = 104;
             const colYesW = 12;
             const colNoW = 12;
-            const totalW = colGroupW + colItemW + colYesW + colNoW;
+            const colNaW = 12;
+            const totalW = colGroupW + colItemW + colYesW + colNoW + colNaW;
 
             let totalRows = 0;
             checklistGroups.forEach(g => {
@@ -22098,6 +22189,7 @@
               doc.line(M + colGroupW, curY, M + colGroupW, curY + headerH);
               doc.line(M + colGroupW + colItemW, curY, M + colGroupW + colItemW, curY + headerH);
               doc.line(M + colGroupW + colItemW + colYesW, curY, M + colGroupW + colItemW + colYesW, curY + headerH);
+              doc.line(M + colGroupW + colItemW + colYesW + colNoW, curY, M + colGroupW + colItemW + colYesW + colNoW, curY + headerH);
 
               doc.setFont(fontFam, 'bold');
               doc.setFontSize(7.8);
@@ -22106,6 +22198,7 @@
               doc.text('Inspection Criteria', M + colGroupW + 2.5, curY + 4.2);
               doc.text('Yes', M + colGroupW + colItemW + colYesW / 2, curY + 4.2, { align: 'center' });
               doc.text('No', M + colGroupW + colItemW + colYesW + colNoW / 2, curY + 4.2, { align: 'center' });
+              doc.text('N/A', M + colGroupW + colItemW + colYesW + colNoW + colNaW / 2, curY + 4.2, { align: 'center' });
               return curY + headerH;
             };
 
@@ -22146,6 +22239,7 @@
                 doc.rect(M + colGroupW, rowY, colItemW, rowH, 'S');
                 doc.rect(M + colGroupW + colItemW, rowY, colYesW, rowH, 'S');
                 doc.rect(M + colGroupW + colItemW + colYesW, rowY, colNoW, rowH, 'S');
+                doc.rect(M + colGroupW + colItemW + colYesW + colNoW, rowY, colNaW, rowH, 'S');
 
                 doc.setFont(fontFam, 'normal');
                 doc.setFontSize(fontSize);
@@ -22170,6 +22264,12 @@
                   doc.setLineWidth(0.45);
                   doc.line(noCenterX - 1.1, symbolCenterY - 1.1, noCenterX + 1.1, symbolCenterY + 1.1);
                   doc.line(noCenterX + 1.1, symbolCenterY - 1.1, noCenterX - 1.1, symbolCenterY + 1.1);
+                } else if (item.status === 'na') {
+                  const naCenterX = M + colGroupW + colItemW + colYesW + colNoW + colNaW / 2;
+                  doc.setFont(fontFam, 'bold');
+                  doc.setFontSize(6.5);
+                  doc.setTextColor(120, 125, 132);
+                  doc.text('N/A', naCenterX, symbolCenterY + 1.0, { align: 'center' });
                 }
 
                 y += rowH;
