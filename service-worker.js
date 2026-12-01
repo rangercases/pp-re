@@ -1,5 +1,5 @@
 // Service Worker for FASREP (Offline & PWA Support)
-const CACHE_NAME = 'fasrep-v4.13.15';
+const CACHE_NAME = 'fasrep-v4.13.16';
 
 const STATIC_ASSETS = [
   './',
