@@ -7207,6 +7207,15 @@
       .add-module-tab-btn {
         min-height: 38px;
       }
+
+      #camModal .tool-btn {
+        min-height: 38px;
+      }
+
+      #camModal .markup-color-dot {
+        width: 28px;
+        height: 28px;
+      }
     }
 
   </style>
@@ -7909,12 +7918,12 @@
           </div>
 
           <div class="tools-row cropper-segmented" id="transformSegmented">
-            <button class="tool-btn" id="btnToggleCrop" type="button" onclick="toggleCropMode()" style="font-weight:700;">⬚ CROP</button>
+            <button class="tool-btn" id="btnToggleCrop" type="button" onclick="toggleCropMode()" style="font-weight:700;"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg> CROP</button>
             <button class="tool-btn transform-op" type="button" onclick="rotate90()">ROTATE 90°</button>
             <button class="tool-btn transform-op" type="button" onclick="flipImage('x')">FLIP H</button>
             <button class="tool-btn transform-op" type="button" onclick="flipImage('y')">FLIP V</button>
             <button class="tool-btn transform-op" type="button" onclick="resetTransforms()">RESET</button>
-            <button class="tool-btn" id="btnToggleMarkup" type="button" onclick="toggleMarkupMode()" style="font-weight:700;">✏️ MARKUP</button>
+            <button class="tool-btn" id="btnToggleMarkup" type="button" onclick="toggleMarkupMode()" style="font-weight:700;"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg> MARKUP</button>
           </div>
 
           <div class="straighten-box" id="straightenBox">
@@ -7927,10 +7936,10 @@
           <!-- PHOTO MARKUP CONTROLS (EXPANDED IN MARKUP MODE) -->
           <div class="markup-toolbar" id="markupToolbar" style="display:none; margin-top:8px; border-top:1px solid var(--border); padding-top:8px;">
             <div class="tools-row cropper-segmented" style="margin-bottom:6px;">
-              <button type="button" class="tool-btn active" id="btnToolArrow" onclick="setMarkupTool('arrow', this)">↗️ Arrow</button>
-              <button type="button" class="tool-btn" id="btnToolCircle" onclick="setMarkupTool('circle', this)">⭕ Circle</button>
-              <button type="button" class="tool-btn" id="btnToolRect" onclick="setMarkupTool('rect', this)">⬜ Rect</button>
-              <button type="button" class="tool-btn" id="btnToolText" onclick="setMarkupTool('text', this)">🔤 Text</button>
+              <button type="button" class="tool-btn active" id="btnToolArrow" onclick="setMarkupTool('arrow', this)"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg> Arrow</button>
+              <button type="button" class="tool-btn" id="btnToolCircle" onclick="setMarkupTool('circle', this)"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg> Circle</button>
+              <button type="button" class="tool-btn" id="btnToolRect" onclick="setMarkupTool('rect', this)"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/></svg> Rect</button>
+              <button type="button" class="tool-btn" id="btnToolText" onclick="setMarkupTool('text', this)"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg> Text</button>
             </div>
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
               <div style="display:flex; align-items:center; gap:6px;">
@@ -7940,8 +7949,8 @@
                 <button type="button" class="markup-color-dot" style="background:#22c55e;" onclick="setMarkupColor('#22c55e', this)" title="Green"></button>
               </div>
               <div style="display:flex; gap:6px;">
-                <button type="button" class="tool-btn" onclick="undoMarkupShape()" title="Undo last markup shape">↩️ Undo</button>
-                <button type="button" class="tool-btn" onclick="clearMarkupShapes()" title="Clear all markup">🗑️ Clear</button>
+                <button type="button" class="tool-btn" onclick="undoMarkupShape()" title="Undo last markup shape"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg> Undo</button>
+                <button type="button" class="tool-btn" onclick="clearMarkupShapes()" title="Clear all markup"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg> Clear</button>
               </div>
             </div>
           </div>
@@ -15980,8 +15989,9 @@
           fallbackClass: 'sortable-fallback',
           fallbackOnBody: true,
           fallbackTolerance: 4,
-          delay: 0,
-          touchStartThreshold: 5,
+          delay: 220,
+          delayOnTouchOnly: true,
+          touchStartThreshold: 8,
           draggable: '.photo-slot',
           handle: '.free-drag-handle, .photo-slot',
           filter: 'input, textarea, select, button, .pact, .tap-option, .dual-tap-box, .ignore-drag',
@@ -16265,8 +16275,9 @@
             fallbackClass: 'sortable-fallback',
             fallbackOnBody: true,
             fallbackTolerance: 4,
-            delay: 0,
-            touchStartThreshold: 5,
+            delay: 220,
+            delayOnTouchOnly: true,
+            touchStartThreshold: 8,
             draggable: '.dim-slot:not(.add-dim-btn)',
             handle: '.dim-slot, .dim-slot-topbar, .dim-drag-handle',
             filter: 'input, textarea, select, button, .dim-layout-pills, .dim-pill-btn, .dim-close-sub-btn, .tap-option, .pactions, .pact, .ignore-drag',
@@ -16655,8 +16666,9 @@
           fallbackClass: 'sortable-fallback',
           fallbackOnBody: true,
           fallbackTolerance: 4,
-          delay: 0,
-          touchStartThreshold: 5,
+          delay: 220,
+          delayOnTouchOnly: true,
+          touchStartThreshold: 8,
           draggable: '.free-photo-item',
           handle: '.free-drag-handle, .free-photo-item',
           filter: 'input, textarea, select, button, .pact, .free-caption, .free-caption input, .ignore-drag',
@@ -17005,8 +17017,9 @@
           fallbackClass: 'sortable-fallback',
           fallbackOnBody: true,
           fallbackTolerance: 4,
-          delay: 0,
-          touchStartThreshold: 5,
+          delay: 220,
+          delayOnTouchOnly: true,
+          touchStartThreshold: 8,
           draggable: cfg.slotSelector,
           handle: `${cfg.slotSelector}, .dim-slot-topbar, .dim-drag-handle`,
           filter: cfg.sortableFilter,
@@ -18342,19 +18355,24 @@
       screen.addEventListener('touchstart', (e) => {
         if (e.touches.length !== 1) { isSwiping = false; return; }
         const target = e.target;
-        // Bỏ qua khi chạm vào ô nhập liệu, nút bấm, modal, cropper, thanh tabs hoặc thanh kéo thả
-        if (target.closest('input, textarea, select, button, .dim-drag-handle, .sortable-handle, .modal-box, .cropper-container, .tabs-wrap, .color-picker-dock, .ws-theme-dock, .save-bar, .batch-bar')) {
+        // Ignore inputs, buttons, drag handles, tables, modals, cropper, markup canvas, tabs & docks
+        if (target.closest('input, textarea, select, button, table, .bv-table-wrap, .dim-drag-handle, .bv-drag-handle, .group-drag-handle, .free-drag-handle, .pq-drag, .sortable-handle, .modal-box, .cropper-container, .markup-canvas-overlay, .tabs-wrap, .color-picker-dock, .ws-theme-dock, .save-bar, .batch-bar')) {
           isSwiping = false;
           return;
         }
-        // Bỏ qua nếu có modal đang mở
-        const camModal = document.getElementById('camModal');
-        if (camModal && !camModal.classList.contains('hidden')) { isSwiping = false; return; }
-        const stylerModal = document.getElementById('stylerModal');
-        if (stylerModal && !stylerModal.classList.contains('hidden')) { isSwiping = false; return; }
+        // Ignore if ANY modal overlay is currently open
+        if (document.querySelector('.modal-overlay:not(.hidden)')) {
+          isSwiping = false;
+          return;
+        }
 
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
+        // Reserve iOS Safari left/right edge swipe zone (28px) for native system back/forward
+        if (startX < 28 || startX > window.innerWidth - 28) {
+          isSwiping = false;
+          return;
+        }
         startTime = Date.now();
         isSwiping = true;
       }, { passive: true });
@@ -22419,7 +22437,7 @@
     function notifyR2BudgetExceededOnce() {
       if (r2BudgetToastShown) return;
       r2BudgetToastShown = true;
-      showToast('Kho ảnh cloud đã chạm hạn mức miễn phí — ảnh vẫn được lưu trên máy này. Vui lòng báo quản trị viên.', 6000);
+      showToast('Cloud photo storage reached its free limit — photos are still saved on this device. Please contact your admin.', 6000);
     }
 
     function dataUrlToBytes(dataUrl) {
