@@ -350,7 +350,7 @@ describe('TC-REC2.5: QUALITY SUMMARY gains a checklist tally line', () => {
 
   it('TC-REC2.5.1: the builder counts passed/failed/pending with the checklist UI semantics (they add up)', () => {
     const s = qs.buildRecapChecklistSummary({ checklist: fixtureChecklist(30, 2, 2) });
-    assert.deepEqual(s, { total: 34, passed: 30, failed: 2, pending: 2 });
+    assert.deepEqual(s, { total: 34, applicable: 34, passed: 30, failed: 2, na: 0, pending: 2 });
     assert.equal(s.passed + s.failed + s.pending, s.total);
   });
 
@@ -422,7 +422,7 @@ describe('TC-REC2.6: checklist tally hides when the Check List module is removed
 
   it('TC-REC2.6.1: module present (by id) → counts as before', () => {
     const s = qs.buildRecapChecklistSummary({ checklist: fixtureChecklist(30, 2, 2), modules: withChecklistTab });
-    assert.deepEqual(s, { total: 34, passed: 30, failed: 2, pending: 2 });
+    assert.deepEqual(s, { total: 34, applicable: 34, passed: 30, failed: 2, na: 0, pending: 2 });
   });
 
   it('TC-REC2.6.2: module present (by type, other id) → counts as before', () => {
@@ -433,7 +433,7 @@ describe('TC-REC2.6: checklist tally hides when the Check List module is removed
 
   it('TC-REC2.6.3: module removed but data present → empty summary, no line', () => {
     const s = qs.buildRecapChecklistSummary({ checklist: fixtureChecklist(30, 2, 2), modules: withoutChecklistTab });
-    assert.deepEqual(s, { total: 0, passed: 0, failed: 0, pending: 0 });
+    assert.deepEqual(s, { total: 0, applicable: 0, passed: 0, failed: 0, na: 0, pending: 0 });
     assert.equal(qs.recapChecklistTallyText(s, 'en'), '');
   });
 

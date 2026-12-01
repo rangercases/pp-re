@@ -107,7 +107,14 @@ describe('Tier 1: Feature 4 — Prototype Sample Review Module Structure (R1)', 
     const funcMatch = indexHtml.match(/function getAutomaticDimensionColor\(dimension\) \{([\s\S]*?)\n    \}/);
     assert.ok(funcMatch, 'getAutomaticDimensionColor must be defined in index.html');
 
-    const evalFn = new Function('dimension', funcMatch[1]);
+    // v4.13.18: getAutomaticDimensionColor now guards on its neighbour
+    // isDimensionMeasured (unmeasured rows return null) — inject it so
+    // the extracted body can call it, mirroring the app scope.
+    const measMatch = indexHtml.match(/function isDimensionMeasured\(dimension\) \{([\s\S]*?)\n    \}/);
+    assert.ok(measMatch, 'isDimensionMeasured must be defined in index.html');
+    const isMeasuredFn = new Function('dimension', measMatch[1]);
+    const evalAuto = new Function('dimension', 'isDimensionMeasured', funcMatch[1]);
+    const evalFn = (dim) => evalAuto(dim, isMeasuredFn);
 
     // Test 1: identical measurements in mm -> color-green
     assert.equal(evalFn({ actual: '12', drawing: '12', actualUnit: 'mm', drawingUnit: 'mm' }), 'color-green');
