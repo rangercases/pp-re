@@ -10921,7 +10921,10 @@
         }
         const firstSlot = slots[0];
         const el = document.getElementById(`ps_coverGrid_${firstSlot}`);
-        return { target: { type: 'slot', key: firstSlot, containerId: 'coverGrid', section: 'cover' }, element: el };
+        // v4.13.16: mọi ô bìa đã đầy — đích đến này sẽ GHI ĐÈ ảnh ở ô
+        // đầu tiên. Đánh dấu để handler dán hỏi xác nhận trước, thay vì
+        // âm thầm thay ảnh như trước.
+        return { target: { type: 'slot', key: firstSlot, containerId: 'coverGrid', section: 'cover' }, element: el, coverOverwrite: true };
       }
 
       if (curSec === 2) {
@@ -11061,19 +11064,27 @@
       // Ghi ảnh gốc sang Clipboard hệ thống; ghi xong thì lưu dấu vân tay
       // của blob đã ghi vào bản copy nội bộ (nếu vẫn là lần copy mới nhất)
       // để lần dán sau phân biệt được "đúng ảnh này" với ảnh copy nơi khác.
+      // v4.13.16: CHỜ kết quả ghi thật rồi mới báo — trước đây toast "✓
+      // Photo copied" hiện vô điều kiện trong khi việc ghi chạy nền và
+      // thất bại của nó bị bỏ qua, nên clipboard có thể trống/cũ mà
+      // người dùng vẫn tưởng đã copy xong (paste trong app che mất lỗi
+      // này vì nó dùng bản copy nội bộ).
       const copiedAt = _appCopiedPhoto.timestamp;
-      copyDataUrlToClipboard(masterPhoto).then(fp => {
-        if (fp && _appCopiedPhoto && _appCopiedPhoto.timestamp === copiedAt) {
-          _appCopiedPhoto.clipSize = fp.size;
-          _appCopiedPhoto.clipHash = fp.hash;
-          try {
-            sessionStorage.setItem('app_copied_photo', JSON.stringify(_appCopiedPhoto));
-          } catch (e) { }
-        }
-      }).catch(() => { });
+      const fp = await copyDataUrlToClipboard(masterPhoto).catch(() => false);
+      if (fp && _appCopiedPhoto && _appCopiedPhoto.timestamp === copiedAt) {
+        _appCopiedPhoto.clipSize = fp.size;
+        _appCopiedPhoto.clipHash = fp.hash;
+        try {
+          sessionStorage.setItem('app_copied_photo', JSON.stringify(_appCopiedPhoto));
+        } catch (e) { }
+      }
 
       highlightTarget(target, element);
-      showToast('✓ Photo copied (Ctrl+C)');
+      if (fp) {
+        showToast('✓ Photo copied (Ctrl+C)');
+      } else {
+        showToast('System copy failed — in-app paste still works');
+      }
       return true;
     }
 
@@ -11231,6 +11242,17 @@
           showToast('Hover over target slot or open tab to paste');
         }
         return;
+      }
+
+      // v4.13.16: đích đến là ô bìa bị ghi đè (mọi ô đã đầy) thì hỏi
+      // trước; hủy thì giữ nguyên toàn bộ ảnh bìa. Các đích được chọn
+      // đích danh (hover / menu dán) không qua cổng này.
+      if (resolved.coverOverwrite) {
+        const ok = await appConfirm('All cover photo slots are full. The pasted photo will REPLACE the photo in the first cover slot.\n\nContinue?', { title: 'Replace cover photo?', confirmLabel: 'Replace' });
+        if (!ok) {
+          showToast('Paste cancelled — cover photos unchanged');
+          return;
+        }
       }
 
       if (imgFiles.length > 1) {
