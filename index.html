@@ -7136,6 +7136,79 @@
         right: 10px;
       }
     }
+
+    /* ═══════════════ UX/UI MINIMALIST & iOS/iPadOS POLISH ═══════════════ */
+    html, body {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .fasrep-svg-icon {
+      display: inline-block;
+      width: 15px;
+      height: 15px;
+      vertical-align: -2px;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+
+    .modal-close {
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-overlay {
+      overscroll-behavior: contain;
+    }
+
+    .modal-box {
+      max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    }
+
+    /* Prevent #saveBar from overlapping bottom content across Desktop, iPad, iPhone & PWA */
+    .screen {
+      padding-bottom: calc(160px + env(safe-area-inset-bottom)) !important;
+    }
+
+    #homeScreen {
+      padding-bottom: calc(140px + env(safe-area-inset-bottom)) !important;
+    }
+
+    /* Prevent .add-module-tab-btn gear icon from overlapping last tab (TECHNICAL DOCUMENTS) */
+    .tabs-wrap {
+      scroll-snap-type: x proximity;
+    }
+
+    .tabs {
+      padding-right: 52px !important;
+    }
+
+    .tab:not(.add-module-tab-btn) {
+      scroll-snap-align: start;
+    }
+
+    .add-module-tab-btn {
+      right: 0;
+      background: var(--bg, #ffffff) !important;
+      border-left: 1px solid var(--line) !important;
+      box-shadow: -10px 0 12px -8px var(--bg, #ffffff) !important;
+    }
+
+    /* iPhone & iPad touch ergonomics: prevent Safari auto-zoom & comfortable tab targets */
+    @media (max-width: 1024px) {
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+      textarea,
+      select {
+        font-size: 16px !important;
+      }
+
+      .tab,
+      .add-module-tab-btn {
+        min-height: 38px;
+      }
+    }
+
   </style>
 </head>
 
@@ -7434,7 +7507,7 @@
             <input type="text" id="homeSearchInput" placeholder="Search model, description, factory, reviewer..."
               oninput="onHomeSearchChange(this.value)">
             <button type="button" class="search-clear-btn" id="btnSearchClear" onclick="clearHomeSearch()"
-              title="Clear search">✕</button>
+              title="Clear search"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
           </div>
           <div class="home-filter-pills" id="homeFilterPills">
             <button type="button" class="filter-pill-btn active" data-filter="all"
@@ -7808,7 +7881,7 @@
   <div class="modal-overlay hidden" id="camModal">
     <div class="modal-box">
       <div class="modal-head">
-        <h3 id="camTitle">EDIT PHOTO</h3><button class="modal-close" onclick="closeCamera()">✕</button>
+        <h3 id="camTitle">EDIT PHOTO</h3><button class="modal-close" onclick="closeCamera()"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
 
       <div class="modal-body">
@@ -7898,7 +7971,7 @@
     <div class="modal-box styler-box">
       <div class="modal-head">
         <h3>🎨 PDF Layout & Color Settings</h3>
-        <button class="modal-close" onclick="closePdfStyler()">✕</button>
+        <button class="modal-close" onclick="closePdfStyler()"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
 
       <div class="modal-body" style="padding: 12px 16px;">
@@ -8007,7 +8080,7 @@
       </div>
 
       <div class="modal-foot">
-        <button class="mbtn sec" onclick="resetPdfConfig()">↺ Reset Default</button>
+        <button class="mbtn sec" onclick="resetPdfConfig()"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> Reset Default</button>
         <button class="mbtn sec" onclick="closePdfStyler()">Close</button>
         <button class="mbtn pri" onclick="savePdfConfigAndClose()">✓ Save & Apply</button>
       </div>
@@ -8023,7 +8096,7 @@
         <h3 style="display:flex; align-items:center; gap:8px;">
           <span>⚠️</span> Report Name Conflict
         </h3>
-        <button class="modal-close" onclick="closeImportConflictModal()">✕</button>
+        <button class="modal-close" onclick="closeImportConflictModal()"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="modal-body"
         style="background: #fff; padding: 20px; color: #2c3e50; font-size: 13.5px; line-height: 1.55;">
@@ -8057,7 +8130,7 @@
           </svg>
           MODULES
         </h3>
-        <button class="modal-close" onclick="closeAddModuleModal()">✕</button>
+        <button class="modal-close" onclick="closeAddModuleModal()"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
 
       <!-- Segmented iOS Switcher: REORDER vs ADD -->
@@ -8092,7 +8165,7 @@
       <div class="modal-head">
         <h3>Change Password</h3>
         <button type="button" class="modal-close" aria-label="Close"
-          onclick="closeChangePasswordModal()">✕</button>
+          onclick="closeChangePasswordModal()"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
       <div style="padding:16px; overflow:auto;">
         <form onsubmit="submitChangePassword(event)" novalidate>
@@ -8118,7 +8191,7 @@
     <div class="modal-box admin-users-box">
       <div class="modal-head">
         <h3>Account Management</h3>
-        <button type="button" class="modal-close" aria-label="Close" onclick="closeAdminPanel()">✕</button>
+        <button type="button" class="modal-close" aria-label="Close" onclick="closeAdminPanel()"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="admin-body">
         <form class="admin-create" onsubmit="submitCreateUser(event)" novalidate>
@@ -8146,7 +8219,7 @@
         </form>
         <div class="admin-create">
           <h4>Signup Allowlist</h4>
-          <p class="admin-allowlist-note">Khi danh sách có ít nhất một email, chỉ những email này mới tự đăng ký được. Danh sách trống = đăng ký đang mở cho mọi email.</p>
+          <p class="admin-allowlist-note">When this list contains at least one email, only listed addresses can self-register. Empty list = open registration.</p>
           <div class="admin-allowlist-add">
             <input id="adminAllowlistEmail" type="email" autocomplete="off" autocapitalize="off" spellcheck="false"
               placeholder="email@example.com" onkeydown="if (event.key === 'Enter') { event.preventDefault(); addAdminAllowlistEmail(); }">
@@ -8154,7 +8227,10 @@
           </div>
           <p class="auth-error" id="adminAllowlistError" hidden></p>
           <div class="admin-list" id="adminAllowlistList"></div>
-          <p class="admin-allowlist-note" id="adminPhotosUsage" style="margin-top:10px;" hidden></p>
+        </div>
+        <div class="admin-create" id="adminPhotosUsageCard" hidden>
+          <h4>Cloud Photo Storage (R2)</h4>
+          <p class="admin-allowlist-note" id="adminPhotosUsage" style="margin-top:4px;"></p>
         </div>
         <div class="admin-list" id="adminUserList"></div>
       </div>
@@ -8168,7 +8244,7 @@
       <div class="modal-head">
         <h3 id="appConfirmTitle">Delete this item?</h3>
         <button type="button" class="modal-close" aria-label="Close dialog"
-          onclick="closeAppConfirm(false)">✕</button>
+          onclick="closeAppConfirm(false)"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="app-confirm-body">
         <p id="appConfirmMessage"></p>
@@ -8188,7 +8264,7 @@
     <div class="modal-box pq-box">
       <div class="modal-head">
         <h3 id="pqTitle">Add photos</h3>
-        <button type="button" class="modal-close" aria-label="Close dialog" onclick="closePhotoQueue()">✕</button>
+        <button type="button" class="modal-close" aria-label="Close dialog" onclick="closePhotoQueue()"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
       </div>
       <div class="pq-summary" id="pqSummary"></div>
       <div class="pq-progress" id="pqProgress" hidden>
@@ -8947,7 +9023,7 @@
       });
     }
 
-    const APP_VERSION = 'v4.13.14';
+    const APP_VERSION = 'v4.13.15';
 
     // ── SAO LƯU TOÀN BỘ CƠ SỞ DỮ LIỆU (BACKUP ALL) ──
     async function backupDatabase() {
@@ -10098,7 +10174,7 @@
         return `<div class="pq-ph">HEIC<small>${name}</small></div>`;
       }
       if (it.previewState === 'error') {
-        return `<div class="pq-ph">✕<small>${name}</small></div>`;
+        return `<div class="pq-ph"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg><small>${name}</small></div>`;
       }
       return `<div class="pq-ph pq-ph-pending"><span class="pq-spin" aria-hidden="true"></span><small>${name}</small></div>`;
     }
@@ -10112,8 +10188,8 @@
           <span class="pq-num">${i + 1}</span>
           <div class="pq-thumb" data-preview-id="${it.id}">${queuePreviewBody(it)}</div>
           <button type="button" class="pq-remove" aria-label="Remove photo ${i + 1}"
-            onclick="removeQueuedPhoto('${it.id}')">✕</button>
-          <div class="pq-drag" aria-hidden="true">⠿</div>
+            onclick="removeQueuedPhoto('${it.id}')"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+          <div class="pq-drag" aria-hidden="true"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="6" r="1.1"/><circle cx="15" cy="6" r="1.1"/><circle cx="9" cy="12" r="1.1"/><circle cx="15" cy="12" r="1.1"/><circle cx="9" cy="18" r="1.1"/><circle cx="15" cy="18" r="1.1"/></svg></div>
         </div>`).join('');
       renderPhotoQueueMeta();
       mountPhotoQueueSortable(grid);
@@ -15378,7 +15454,7 @@
                 <div class="doc-item-name" title="${escapeHtml(doc.docName || doc.name || cfg.fallbackName)}">${escapeHtml(doc.docName || doc.name || cfg.fallbackName)}</div>
               </div>
               <span class="doc-page-badge">${pageText}</span>
-              <button type="button" class="doc-item-del-btn" onclick="deleteDocAttachment(${idx}, '${section}')" title="Remove this document">✕</button>
+              <button type="button" class="doc-item-del-btn" onclick="deleteDocAttachment(${idx}, '${section}')" title="Remove this document"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
             </div>
 
             <div class="doc-thumb-preview" onclick="openDocPreviewModal('${doc.id || idx}', '${section}')" title="Click to view full screen">
@@ -15552,7 +15628,7 @@
           <div class="modal-box" style="max-width:92vw; width:1100px; max-height:92vh; display:flex; flex-direction:column; border-radius:var(--r, 16px); box-shadow:var(--sh-xl); border:1px solid var(--line); overflow:hidden;">
             <div class="modal-head" style="display:flex; justify-content:space-between; align-items:center; padding:12px 18px;">
               <h3 id="docPreviewTitle" style="font-family:var(--font-hud); font-size:12px; font-weight:700; color:var(--text); letter-spacing:0.08em; text-transform:uppercase; margin:0;">TECHNICAL DRAWING</h3>
-              <button class="modal-close" style="border-radius:50%;" onclick="closeDocPreviewModal()">✕</button>
+              <button class="modal-close" style="border-radius:50%;" onclick="closeDocPreviewModal()"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
             </div>
             <div class="modal-body" style="padding:16px; background:#1e293b; overflow:auto; display:flex; justify-content:center; align-items:center; min-height:400px;">
               <img id="docPreviewImg" src="" alt="Drawing" style="max-width:100%; max-height:78vh; object-fit:contain; box-shadow:var(--sh-md); border:1px solid var(--line); border-radius:var(--rs, 12px); background:#fff;">
@@ -17105,7 +17181,7 @@
         const tr = document.createElement('tr');
         tr.dataset.index = i;
         tr.innerHTML = `<td style="text-align:center; padding: 4px 6px;">
-          <div class="bv-drag-handle" title="Drag to reorder test row">⠿</div>
+          <div class="bv-drag-handle" title="Drag to reorder test row"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="6" r="1.1"/><circle cx="15" cy="6" r="1.1"/><circle cx="9" cy="12" r="1.1"/><circle cx="15" cy="12" r="1.1"/><circle cx="9" cy="18" r="1.1"/><circle cx="15" cy="18" r="1.1"/></svg></div>
         </td>
         <td><input type="text" class="ignore-drag" value="${escapeHtml(row.test || '')}" placeholder="Test property..." oninput="saveBV(${i},'test',this.value)"></td>
         <td><div class="result-sel ignore-drag">
@@ -17115,7 +17191,7 @@
         </div></td>
         <td><textarea class="bv-table-textarea ignore-drag" rows="1" placeholder="Remark..." oninput="saveBV(${i},'remark',this.value);autoGrowTextarea(this)">${escapeHtml(row.remark || '')}</textarea></td>
         <td style="text-align:center; padding: 4px 6px;">
-          <button class="bv-del-btn" title="Delete row" onclick="delBVRow(${i})">✕</button>
+          <button class="bv-del-btn" title="Delete row" onclick="delBVRow(${i})"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
         </td>`;
         tbody.appendChild(tr);
         const rta = tr.querySelector('textarea.bv-table-textarea');
@@ -17689,7 +17765,7 @@
         <div class="apple-overview-actions">
           <button class="apple-act-btn btn-pri" onclick="addCategoryGroup()">+ Add Group</button>
           <button class="apple-act-btn btn-action" onclick="setAllChecklistStatus('yes')">✓ Check All Yes</button>
-          <button class="apple-act-btn btn-action" onclick="setAllChecklistStatus(null)">↺ Clear All</button>
+          <button class="apple-act-btn btn-action" onclick="setAllChecklistStatus(null)"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> Clear All</button>
 
           <div class="checklist-dropdown-wrap">
             <button class="apple-act-btn btn-action btn-dropdown" onclick="toggleChecklistTemplateMenu(event)" title="Template & settings">
@@ -17726,7 +17802,7 @@
         const headerDiv = document.createElement('div');
         headerDiv.className = 'apple-group-header';
         headerDiv.innerHTML = `
-          <div class="group-drag-handle" title="Drag to reorder">⋮⋮</div>
+          <div class="group-drag-handle" title="Drag to reorder"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="6" r="1.1"/><circle cx="15" cy="6" r="1.1"/><circle cx="9" cy="12" r="1.1"/><circle cx="15" cy="12" r="1.1"/><circle cx="9" cy="18" r="1.1"/><circle cx="15" cy="18" r="1.1"/></svg></div>
           <span class="apple-pill-num">${gIdx + 1}</span>
           <input type="text" class="group-title-input" value="${escapeChecklistText(group.title || '')}" placeholder="GROUP TITLE..." oninput="updateCategoryTitle(${gIdx}, this.value)">
           <button class="group-del-btn" title="Delete group" onclick="removeCategoryGroup(${gIdx})">
@@ -17759,7 +17835,7 @@
                 <span>No</span>
               </button>
             </div>
-            <button class="criterion-del-btn" title="Delete criterion" onclick="removeCriterion(${gIdx}, ${iIdx})">✕</button>
+            <button class="criterion-del-btn" title="Delete criterion" onclick="removeCriterion(${gIdx}, ${iIdx})"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
           `;
           criteriaListDiv.appendChild(rowDiv);
         });
@@ -19544,7 +19620,7 @@
         '<div class="modal-box" style="max-width:640px;">' +
           '<div class="modal-head">' +
             '<h3>Restore legacy backup</h3>' +
-            '<button class="modal-close" onclick="closeFsArchiveModal()">✕</button>' +
+            '<button class="modal-close" onclick="closeFsArchiveModal()"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>' +
           '</div>' +
           '<div style="padding:10px 14px; display:flex; gap:8px; align-items:center; border-bottom:1px solid var(--line);">' +
             '<div id="fsArchiveRoot" style="flex:1; min-width:0; font-size:12px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div>' +
@@ -23199,7 +23275,7 @@
         }
         const entries = result.data.allowlist || [];
         if (!entries.length) {
-          list.innerHTML = '<div class="admin-empty">Chưa có email nào — đăng ký đang mở.</div>';
+          list.innerHTML = '<div class="admin-empty">No emails listed — registration is open.</div>';
           return;
         }
         list.innerHTML = entries.map(e =>
@@ -23208,7 +23284,7 @@
               '<div class="admin-user-email" style="font-size:12.5px;color:var(--ink);">' + escapeHtml(e.email) + '</div>' +
               (e.note ? '<div class="admin-user-meta">' + escapeHtml(e.note) + '</div>' : '') +
             '</div>' +
-            '<button type="button" class="admin-edit-btn" title="Remove" aria-label="Remove" onclick="removeAdminAllowlistEmail(\'' + escapeHtml(e.email) + '\')">✕</button>' +
+            '<button type="button" class="admin-edit-btn" title="Remove" aria-label="Remove" onclick="removeAdminAllowlistEmail(\'' + escapeHtml(e.email) + '\')"><svg class="fasrep-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>' +
           '</div>'
         ).join('');
       } catch (err) {
@@ -23229,10 +23305,12 @@
         if (!result.res.ok || !result.data || !result.data.ok) return; // stay hidden
         const count = Number(result.data.objects || 0).toLocaleString('en-US');
         el.textContent =
-          'Ảnh cloud (R2): ' + (Number(result.data.bytesUsed || 0) / 1e9).toFixed(2) +
+          'Used: ' + (Number(result.data.bytesUsed || 0) / 1e9).toFixed(2) +
           ' GB / ' + formatGbShort(result.data.budgetBytes) +
-          ' GB (' + Math.round(Number(result.data.percentUsed || 0)) + '%) — ' + count + ' ảnh';
+          ' GB (' + Math.round(Number(result.data.percentUsed || 0)) + '%) — ' + count + ' photos';
         el.hidden = false;
+        const card = document.getElementById('adminPhotosUsageCard');
+        if (card) card.hidden = false;
       } catch (err) {
         // Informational only: stay hidden on any failure.
       }
@@ -23247,7 +23325,7 @@
         const result = await apiFetch('/api/admin/allowlist', { method: 'POST', body: { email: email } });
         if (result.res.ok && result.data && result.data.ok) {
           if (input) input.value = '';
-          showToast('✓ Đã thêm vào allowlist');
+          showToast('✓ Added to allowlist');
           await loadAdminAllowlist();
           return;
         }
@@ -23261,7 +23339,7 @@
       try {
         const result = await apiFetch('/api/admin/allowlist/' + encodeURIComponent(email), { method: 'DELETE' });
         if (result.res.ok && result.data && result.data.ok) {
-          showToast('✓ Đã xoá khỏi allowlist');
+          showToast('✓ Removed from allowlist');
           await loadAdminAllowlist();
           return;
         }
@@ -23738,7 +23816,7 @@
     initI18n();
     bootAuth();
   </script>
-  <div id="appVersionMark" aria-hidden="true" style="position:fixed;right:10px;bottom:calc(8px + env(safe-area-inset-bottom, 0px));z-index:900;pointer-events:none;font-family:var(--font-body,-apple-system,sans-serif);font-size:10px;font-weight:600;letter-spacing:.05em;color:rgba(95,105,100,.85);background:rgba(255,255,255,.85);border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:2px 7px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);">[V4.13.14]</div>
+  <div id="appVersionMark" aria-hidden="true" style="position:fixed;right:10px;bottom:calc(8px + env(safe-area-inset-bottom, 0px));z-index:900;pointer-events:none;font-family:var(--font-body,-apple-system,sans-serif);font-size:10px;font-weight:600;letter-spacing:.05em;color:rgba(95,105,100,.85);background:rgba(255,255,255,.85);border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:2px 7px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);">[V4.13.15]</div>
 </body>
 
 </html>
