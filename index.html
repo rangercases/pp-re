@@ -7166,9 +7166,19 @@
       max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     }
 
-    /* Prevent #saveBar from overlapping bottom content across Desktop, iPad, iPhone & PWA */
+    /* Prevent #saveBar from overlapping bottom content across Desktop, iPad, iPhone & PWA.
+       Padding alone only helps when the page can scroll: on a short section
+       (e.g. OVERVIEW with few photos) the document ends inside the floating
+       bar's zone and there is no scroll to escape it. The min-height below
+       guarantees every editor section can scroll its last element clear of
+       the bar (UX brief P0-2, 2026-12-11). */
     .screen {
       padding-bottom: calc(160px + env(safe-area-inset-bottom)) !important;
+    }
+
+    #editScreen {
+      min-height: 100dvh;
+      box-sizing: border-box;
     }
 
     #homeScreen {
