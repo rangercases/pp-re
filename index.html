@@ -9581,8 +9581,10 @@
       if (title && !isModuleDefaultTitle(title)) return title;
       const parts = [rep.model, rep.desc].map(s => (s || '').trim()).filter(Boolean);
       if (parts.length) return parts.join(' · ');
-      if (rep.date && String(rep.date).trim()) return rep.date;
-      return 'Untitled report';
+      // UX brief P0-4 (2026-12-11): an empty draft is 'Untitled Draft' —
+      // the date lives on the card meta line only, never duplicated as
+      // both title and meta.
+      return 'Untitled Draft';
     }
 
     // v4.4.1: tiền tố module ngắn đứng đầu tên file xuất (PDF / JSON / bản lưu
@@ -14562,8 +14564,12 @@
           if (delBtn) {
             delBtn.onclick = async (e) => {
               e.stopPropagation();
-              const title = getReportTitle(r) || 'this report';
-              if (!(await appConfirm(`Are you sure you want to delete "${title}"?\nThis action cannot be undone.`, { title: 'Delete report?' }))) return;
+              // UX brief P0-4: the popup names the report exactly as its
+              // card does (display name, never the module default title),
+              // plus date · reviewer so identical drafts stay distinct.
+              const delName = getReportDisplayName(r);
+              const delMeta = [r.date, r.reviewer].map(s => (s || '').trim()).filter(Boolean).join(' · ');
+              if (!(await appConfirm(`Delete "${delName}${delMeta ? ` (${delMeta})` : ''}"?\nThis action cannot be undone.`, { title: 'Delete report?' }))) return;
               if (r._diskFolder) {
                 // DISK K2: deleting a disk report moves its folder into the
                 // _Trash subfolder (recoverable from Explorer), it does not

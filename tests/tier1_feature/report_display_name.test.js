@@ -137,19 +137,19 @@ describe('TC-NAME2: getReportDisplayName — model · description, never the mod
     );
   });
 
-  it('TC-NAME2.5: no title/model/desc but a date → the date as stored', () => {
+  it('TC-NAME2.5: no title/model/desc but a date → "Untitled Draft" (UX brief P0-4: the date is meta-line only, never the title)', () => {
     assert.equal(
       api.getReportDisplayName({ reportTitle: RECAP_DEFAULT, date: '06-Nov-26' }),
-      '06-Nov-26'
+      'Untitled Draft'
     );
-    assert.equal(api.getReportDisplayName({ date: '02-Nov-26' }), '02-Nov-26');
+    assert.equal(api.getReportDisplayName({ date: '02-Nov-26' }), 'Untitled Draft');
   });
 
-  it('TC-NAME2.6: a completely empty report → "Untitled report"', () => {
-    assert.equal(api.getReportDisplayName({}), 'Untitled report');
-    assert.equal(api.getReportDisplayName({ reportTitle: '   ', model: '', desc: '' }), 'Untitled report');
-    assert.equal(api.getReportDisplayName(null), 'Untitled report');
-    assert.equal(api.getReportDisplayName(undefined), 'Untitled report');
+  it('TC-NAME2.6: a completely empty report → "Untitled Draft"', () => {
+    assert.equal(api.getReportDisplayName({}), 'Untitled Draft');
+    assert.equal(api.getReportDisplayName({ reportTitle: '   ', model: '', desc: '' }), 'Untitled Draft');
+    assert.equal(api.getReportDisplayName(null), 'Untitled Draft');
+    assert.equal(api.getReportDisplayName(undefined), 'Untitled Draft');
   });
 });
 
