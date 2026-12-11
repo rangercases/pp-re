@@ -7181,6 +7181,65 @@
       box-sizing: border-box;
     }
 
+    /* UX brief P0-1 (2026-12-11): module breadcrumb + editor back-to-list */
+    .module-breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 2px 2px 14px;
+      font-size: 13px;
+      line-height: 1.2;
+    }
+
+    .module-breadcrumb .crumb-link {
+      border: none;
+      background: none;
+      padding: 4px 2px;
+      margin: -4px -2px;
+      font: inherit;
+      font-weight: 600;
+      color: var(--ink-soft, #6b7280);
+      cursor: pointer;
+      border-radius: 9999px;
+    }
+
+    .module-breadcrumb .crumb-link:hover {
+      color: var(--ink, #111827);
+      background: rgba(0, 0, 0, 0.025);
+    }
+
+    .module-breadcrumb .crumb-link:active {
+      transform: scale(0.98);
+    }
+
+    .module-breadcrumb .crumb-sep {
+      color: var(--muted, #9ca3af);
+    }
+
+    .module-breadcrumb .crumb-current {
+      font-weight: 700;
+      color: var(--module-theme, var(--ink, #111827));
+      letter-spacing: -0.01em;
+    }
+
+    .back-to-list-btn {
+      gap: 2px;
+      padding-left: 8px;
+      padding-right: 10px;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 640px) {
+      .back-to-list-btn .btn-lbl {
+        display: none;
+      }
+
+      .back-to-list-btn {
+        padding-left: 6px;
+        padding-right: 6px;
+      }
+    }
+
     #homeScreen {
       padding-bottom: calc(140px + env(safe-area-inset-bottom)) !important;
     }
@@ -7414,6 +7473,11 @@
   <!-- TOP BAR -->
   <div class="topbar">
     <div class="topbar-left">
+      <button type="button" class="topbar-btn back-to-list-btn" id="btnBackToList" onclick="onBackToList()"
+        style="display:none" title="Back to report list" aria-label="Back to report list">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        <span class="btn-lbl" id="btnBackToListLabel">Back</span>
+      </button>
       <button type="button" class="topbar-brand" id="topbarBrand" onclick="onBrandClick(event)"
         title="Back to Home" aria-label="Back to Home">
         <img id="topbarBrandLogo" src="FASREP_Black.png" alt="FASREP">
@@ -7552,6 +7616,11 @@
     <div id="moduleWorkspaceView" style="display:none;">
       <!-- Main Workspace Content Container (Balanced & Centered) -->
       <div class="workspace-body">
+        <nav class="module-breadcrumb" id="moduleBreadcrumb" aria-label="Breadcrumb">
+          <button type="button" class="crumb-link" onclick="onBreadcrumbHome()">Home</button>
+          <span class="crumb-sep" aria-hidden="true">/</span>
+          <span class="crumb-current" id="moduleBreadcrumbCurrent"></span>
+        </nav>
         <!-- DISK K1 (v4.9.0): folder connect for non-admin disk mode (read-from-disk) -->
         <div id="diskConnectPanel" style="display:none; margin-bottom:16px; padding:20px 16px; border:1px dashed var(--line-strong); border-radius:14px; text-align:center;">
           <button type="button" class="new-btn primary-cta compact" id="btnDiskChooseFolder" onclick="diskChooseFolder()" style="margin:0 auto 10px;">CHOOSE FOLDER</button>
@@ -13998,12 +14067,77 @@
       e.target.value = '';
     }
 
+    // ── UX brief P0-3 option (b) (2026-12-11, Hung approved): a report
+    // created by + NEW REPORT and left completely untouched is discarded
+    // on exit instead of littering the list as an empty WIP draft.
+    // "Untouched" is verified by content fingerprint over the user-content
+    // fields only — backfill flags, thumbnails and updatedAt churn from
+    // merely opening the editor never count as edits, and any real edit
+    // (text, status, photo, module change) changes the fingerprint.
+    let pristineDraft = null; // { id, fingerprint } for the just-created report
+
+    function reportContentFingerprint(r) {
+      const rep = r || {};
+      const projection = {};
+      // Scalars are coerced to strings: syncReportFieldsFromDOM writes DOM
+      // values back as strings (numS 1 -> "1"), which must not read as an
+      // edit. A typed space still differs from empty, as it should.
+      [
+        'reportTitle', 'model', 'desc', 'dim', 'date', 'factory', 'reviewer',
+        'numS', 'numR', 'dimNotes', 'assemblyNotes', 'watchoutNotes',
+        'testingNotes', 'checklistNotes', 'comparisonNotes', 'docNotes',
+        'bvNotes', 'greenlabelNotes'
+      ].forEach(k => { projection[k] = rep[k] == null ? '' : String(rep[k]); });
+      [
+        'checks', 'coverPhotos', 'coverTitles', 'prodPhotos',
+        'dimensions', 'assemblyPhotos', 'watchoutPhotos', 'bvRows',
+        'testingPhotos', 'checklist', 'checklistPhotos',
+        'comparisonPhotos', 'docAttachments', 'bvAttachments',
+        'greenlabelPhotos'
+      ].forEach(k => { projection[k] = rep[k] === undefined ? null : rep[k]; });
+      projection.modules = Array.isArray(rep.modules)
+        ? rep.modules.map(m => [m && m.id, m && m.name, m && m.type])
+        : null;
+      return JSON.stringify(projection);
+    }
+
+    // Returns true when a pristine just-created draft was discarded.
+    async function discardPristineDraftIfAny() {
+      if (!pristineDraft || !currentId || String(currentId) !== String(pristineDraft.id)) return false;
+      // Capture anything typed but not yet autosaved before judging.
+      if (typeof syncReportFieldsFromDOM === 'function') {
+        try { syncReportFieldsFromDOM(); } catch (err) { }
+      }
+      if (reportContentFingerprint(D) !== pristineDraft.fingerprint) {
+        pristineDraft = null; // edited — it is a real report now
+        return false;
+      }
+      const rep = D;
+      const id = pristineDraft.id;
+      pristineDraft = null;
+      try {
+        if (rep && rep._diskFolder && typeof diskTrashReport === 'function') {
+          await diskTrashReport(rep);
+        } else {
+          await dbDelete(id);
+          if (typeof cloudDeleteReport === 'function') cloudDeleteReport(id);
+        }
+        return true;
+      } catch (err) {
+        // Discard is best-effort: on failure keep the draft and let the
+        // normal flush-on-exit path run, exactly like before this change.
+        console.warn('[P0-3] pristine draft discard failed, keeping draft', err);
+        return false;
+      }
+    }
+
     async function goHome(opts) {
       applyModuleFormConfig(null);
       // POP-1 (v4.0.3): no "not saved to file yet" confirm — the in-app copy
       // is always kept, and flushReport() below still guards real save
       // failures (stay in editor + toast).
-      if (typeof flushReport === 'function') {
+      const discardedPristine = await discardPristineDraftIfAny();
+      if (!discardedPristine && typeof flushReport === 'function') {
         try {
           await flushReport();
         } catch (err) {
@@ -14019,7 +14153,7 @@
       document.body.classList.remove('in-editor');
       document.getElementById('homeScreen').classList.add('active');
       document.getElementById('editScreen').classList.remove('active');
-      ['tabsWrap', 'saveBar', 'btnExport', 'btnSaveFile', 'btnUndo', 'btnRedo', 'topbarDivider'].forEach(elemId => {
+      ['tabsWrap', 'saveBar', 'btnExport', 'btnSaveFile', 'btnUndo', 'btnRedo', 'topbarDivider', 'btnBackToList'].forEach(elemId => {
         const el = document.getElementById(elemId);
         if (el) el.style.display = 'none';
       });
@@ -14218,11 +14352,122 @@
     let navTraversing = false;
     let navSuppressPush = false;
 
+    // ── UX brief P0-1 (2026-12-11): hash routing on top of navDepth ──
+    // Every history entry carries a URL hash naming its screen
+    // (#/recap, #/prototype/<reportId>, …) so reload and deep links land
+    // back on the same screen; the navDepth stack mechanics are unchanged.
+    const MODULE_ROUTE_SLUGS = {
+      'sample-review-recap': 'recap',
+      'prototype': 'prototype',
+      'pre-production': 'pre-production'
+    };
+    const ROUTE_SLUG_MODULES = {
+      'recap': 'sample-review-recap',
+      'prototype': 'prototype',
+      'pre-production': 'pre-production'
+    };
+    let lastKnownHash = (typeof location !== 'undefined' && location.hash) || '';
+
+    function moduleRouteLabel(modKey) {
+      const cfg = MODULE_THEMES[modKey];
+      if (!cfg || !cfg.hub) return '';
+      return [cfg.hub.num, cfg.hub.title].filter(Boolean).join(' ');
+    }
+
+    function routeHashFor(modKey, reportId) {
+      const slug = MODULE_ROUTE_SLUGS[modKey];
+      if (!slug) return '';
+      return '#/' + slug + (reportId ? '/' + encodeURIComponent(String(reportId)) : '');
+    }
+
+    function parseRouteHash(hash) {
+      const m = String(hash || '').match(/^#\/([a-z-]+)(?:\/([^/?#]+))?\/?$/);
+      if (!m) return null;
+      const modKey = ROUTE_SLUG_MODULES[m[1]];
+      if (!modKey) return null;
+      let reportId = null;
+      if (m[2]) {
+        try { reportId = decodeURIComponent(m[2]); } catch (err) { reportId = m[2]; }
+      }
+      return { moduleId: modKey, reportId: reportId };
+    }
+
+    function routeUrlFor(modKey, reportId) {
+      return location.pathname + location.search + routeHashFor(modKey, reportId);
+    }
+
     function navPush(depth, payload) {
       if (navSuppressPush) return;
       navDepth = depth;
-      try { history.pushState(Object.assign({ navDepth: depth }, payload || {}), ''); } catch (err) { }
+      const p = payload || {};
+      const hash = p.reportId
+        ? routeHashFor(currentActiveModule, p.reportId)
+        : routeHashFor(p.moduleId, null);
+      lastKnownHash = hash;
+      try { history.pushState(Object.assign({ navDepth: depth }, p), '', location.pathname + location.search + hash); } catch (err) { }
     }
+
+    function onBreadcrumbHome() {
+      navGo(0);
+      backToLauncherHub();
+    }
+
+    async function onBackToList() {
+      if (!document.body.classList.contains('in-editor')) return;
+      if (navDepth >= 2) {
+        // Let the popstate handler run goHome() so flush + pristine-draft
+        // discard behave exactly like the browser Back button.
+        history.back();
+        return;
+      }
+      if (await goHome({ toHub: false })) {
+        navDepth = 1;
+        lastKnownHash = routeHashFor(currentActiveModule, null);
+        try { history.replaceState({ navDepth: 1, moduleId: currentActiveModule }, '', routeUrlFor(currentActiveModule, null)); } catch (err) { }
+      }
+    }
+
+    let initialRouteApplied = false;
+    async function applyInitialRoute() {
+      if (initialRouteApplied) return;
+      initialRouteApplied = true;
+      const route = parseRouteHash(location.hash);
+      if (!route) return;
+      // Rebuild a clean [hub, module, report] stack so Back steps
+      // editor → list → hub exactly like in-app navigation.
+      try { history.replaceState({ navDepth: 0 }, '', location.pathname + location.search); } catch (err) { }
+      navDepth = 0;
+      lastKnownHash = '';
+      openModule(route.moduleId);
+      if (route.reportId) {
+        const ok = await openReport(route.reportId, { silentMissing: true });
+        if (!ok) showToast('Report not found on this device — showing the list', 4000);
+      }
+    }
+
+    window.addEventListener('hashchange', async () => {
+      // History traversal (Back/Forward) also fires hashchange; the
+      // popstate handler owns those and records lastKnownHash first.
+      if (location.hash === lastKnownHash) return;
+      lastKnownHash = location.hash;
+      if (!currentUser) return;
+      const route = parseRouteHash(location.hash);
+      const inEditor = document.body.classList.contains('in-editor');
+      if (!route) {
+        if (inEditor && !(await goHome({ toHub: true }))) return;
+        if (inEditor || currentActiveModule) { navGo(0); backToLauncherHub(); }
+        return;
+      }
+      if (route.reportId) {
+        if (inEditor && String(currentId) === String(route.reportId)) return;
+        if (inEditor && !(await goHome({ toHub: false }))) return;
+        if (currentActiveModule !== route.moduleId) openModule(route.moduleId);
+        await openReport(route.reportId, { silentMissing: true });
+        return;
+      }
+      if (inEditor && !(await goHome({ toHub: false }))) return;
+      if (inEditor || currentActiveModule !== route.moduleId) openModule(route.moduleId);
+    });
 
     function navGo(depth) {
       const delta = navDepth - depth;
@@ -14242,6 +14487,7 @@
     }
 
     window.addEventListener('popstate', async (event) => {
+      lastKnownHash = location.hash;
       if (navTraversing) { navTraversing = false; return; }
       const state = event.state || {};
       const target = typeof state.navDepth === 'number' ? state.navDepth : 0;
@@ -14249,7 +14495,17 @@
         navDepth = target;
         navSuppressPush = true;
         try {
-          if (target >= 2 && state.reportId) await openReport(state.reportId);
+          if (target >= 2 && state.reportId) {
+            const ok = await openReport(state.reportId, { silentMissing: true });
+            if (!ok) {
+              // e.g. Forward onto a pristine draft that was discarded on
+              // exit — land on the module list instead of alerting.
+              navDepth = 1;
+              lastKnownHash = routeHashFor(currentActiveModule, null);
+              try { history.replaceState({ navDepth: 1, moduleId: currentActiveModule }, '', routeUrlFor(currentActiveModule, null)); } catch (err) { }
+              showToast('Report not found on this device — showing the list', 4000);
+            }
+          }
           else if (state.moduleId) openModule(state.moduleId);
         } finally { navSuppressPush = false; }
         return;
@@ -14272,6 +14528,8 @@
     function openModule(modId) {
       currentActiveModule = modId;
       navPush(navDepth + 1, { moduleId: modId });
+      const crumbCurrent = document.getElementById('moduleBreadcrumbCurrent');
+      if (crumbCurrent) crumbCurrent.textContent = moduleRouteLabel(modId);
       const modConfig = MODULE_THEMES[modId] || MODULE_THEMES['pre-production'];
       document.documentElement.style.setProperty('--module-theme', modConfig.themeColor);
       document.documentElement.style.setProperty('--module-theme-light', modConfig.lightColor);
@@ -19137,16 +19395,16 @@
         });
     });
 
-    async function openReport(id) {
+    async function openReport(id, opts) {
       try {
         if (typeof flushReport === 'function') await flushReport();
         currentId = id;
         const repData = await dbGet(id);
 
         if (!repData) {
-          alert('Error: Report data not found!');
+          if (!(opts && opts.silentMissing)) alert('Error: Report data not found!');
           currentId = null;
-          return;
+          return false;
         }
 
         D = (typeof checkAndPromptDraftRestore === 'function')
@@ -19188,10 +19446,15 @@
         }
         document.body.classList.add('in-editor');
         document.getElementById('homeScreen').classList.remove('active'); document.getElementById('editScreen').classList.add('active');
-        ['tabsWrap', 'btnExport', 'btnSaveFile', 'btnUndo', 'btnRedo', 'topbarDivider'].forEach(elemId => {
+        ['tabsWrap', 'btnExport', 'btnSaveFile', 'btnUndo', 'btnRedo', 'topbarDivider', 'btnBackToList'].forEach(elemId => {
           const el = document.getElementById(elemId);
           if (el) el.style.display = elemId === 'tabsWrap' ? 'flex' : 'inline-flex';
         });
+        const backLabel = 'Back to ' + moduleRouteLabel(modKey);
+        const backBtn = document.getElementById('btnBackToList');
+        if (backBtn) { backBtn.title = backLabel; backBtn.setAttribute('aria-label', backLabel); }
+        const backLbl = document.getElementById('btnBackToListLabel');
+        if (backLbl) backLbl.textContent = backLabel;
         const wsSettings = document.getElementById('workspaceSettingsWrap');
         if (wsSettings) wsSettings.style.display = 'none';
         const btnSel = document.getElementById('btnSelectMode');
@@ -19203,8 +19466,10 @@
         document.getElementById('saveBar').style.display = 'flex'; updateTopbar(); initTouchSwipeNavigation(); window.scrollTo(0, 0);
         fileEnsureHandle().then(fileUpdateDot).catch(() => { });
         if (typeof diskRenderSaveState === 'function') diskRenderSaveState();
+        return true;
       } catch (err) {
         alert("Error opening report: " + err.message);
+        return false;
       }
     }
 
@@ -19297,7 +19562,12 @@
 
         await dbPut(r);
         await renderHome();
-        openReport(id);
+        await openReport(id);
+        // P0-3 (b): baseline AFTER the editor has opened and normalized
+        // the fresh report, so only real user edits count as dirty.
+        if (String(currentId) === String(id) && D && String(D.id) === String(id)) {
+          pristineDraft = { id: id, fingerprint: reportContentFingerprint(D) };
+        }
       } catch (err) {
         alert("Error creating new report: " + err.message);
       }
@@ -23073,6 +23343,8 @@
         if (typeof cloudPullAndMerge === 'function') cloudPullAndMerge();
         initHomeDragAndDrop();
         fsInit().catch(() => { });
+        // UX brief P0-1: reload / deep link lands back on the same screen.
+        if (typeof applyInitialRoute === 'function') applyInitialRoute();
       }).catch(err => { console.error('IndexedDB initialization error:', err); showToast('IndexedDB storage error'); });
     }
 

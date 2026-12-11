@@ -184,6 +184,7 @@ function makeGoHome({ flushReport }) {
   const fn = new Function(
     'document', 'flushReport', 'D', 'currentId', 'curSec', 'fileUpdateDot', 'MODULE_THEMES',
     'currentActiveModule', 'resetHistory', 'renderHome', 'showToast', 'confirm', 'applyModuleFormConfig',
+    'discardPristineDraftIfAny',
     `return (async function goHome(opts) {${goHomeBody}\n  })`
   )(
     documentStub,
@@ -198,7 +199,8 @@ function makeGoHome({ flushReport }) {
     async () => {},
     (msg) => { calls.toast.push(msg); },
     () => { calls.confirm++; return false; },
-    () => {} // INH-3/F4: goHome resets the module form config on the way out
+    () => {}, // INH-3/F4: goHome resets the module form config on the way out
+    async () => false // P0-3: no pristine draft in these cases — flush path unchanged
   );
   return { fn, calls };
 }

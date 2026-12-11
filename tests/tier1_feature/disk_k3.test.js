@@ -267,7 +267,7 @@ describe('TC-DISK3.8: draft snapshot restore on the disk open path', () => {
   });
 
   it('openReport runs the silent draft restore for every report it opens', () => {
-    const body = extractFnBody(indexHtml, 'async function openReport(id)', 'openReport');
+    const body = extractFnBody(indexHtml, 'async function openReport(id, opts)', 'openReport');
     assert.ok(body.includes('checkAndPromptDraftRestore(id, repData)'), 'openReport must apply the draft restore');
   });
 
