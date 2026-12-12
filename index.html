@@ -7222,22 +7222,10 @@
       letter-spacing: -0.01em;
     }
 
+    /* Arrow only (Hung, 2026-12-12) — destination stays in title/aria-label */
     .back-to-list-btn {
-      gap: 2px;
       padding-left: 8px;
-      padding-right: 10px;
-      white-space: nowrap;
-    }
-
-    @media (max-width: 640px) {
-      .back-to-list-btn .btn-lbl {
-        display: none;
-      }
-
-      .back-to-list-btn {
-        padding-left: 6px;
-        padding-right: 6px;
-      }
+      padding-right: 8px;
     }
 
     #homeScreen {
@@ -7476,7 +7464,6 @@
       <button type="button" class="topbar-btn back-to-list-btn" id="btnBackToList" onclick="onBackToList()"
         style="display:none" title="Back to report list" aria-label="Back to report list">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
-        <span class="btn-lbl" id="btnBackToListLabel">Back</span>
       </button>
       <button type="button" class="topbar-brand" id="topbarBrand" onclick="onBrandClick(event)"
         title="Back to Home" aria-label="Back to Home">
@@ -19453,8 +19440,6 @@
         const backLabel = 'Back to ' + moduleRouteLabel(modKey);
         const backBtn = document.getElementById('btnBackToList');
         if (backBtn) { backBtn.title = backLabel; backBtn.setAttribute('aria-label', backLabel); }
-        const backLbl = document.getElementById('btnBackToListLabel');
-        if (backLbl) backLbl.textContent = backLabel;
         const wsSettings = document.getElementById('workspaceSettingsWrap');
         if (wsSettings) wsSettings.style.display = 'none';
         const btnSel = document.getElementById('btnSelectMode');
