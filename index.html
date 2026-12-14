@@ -8457,17 +8457,17 @@
     // Locked default configuration extracted from "PP_OUTDOOR CHAIR COVER" standard
     const DEFAULT_PDF_CONFIG = {
       reportTitle: 'PRE-PRODUCTION SAMPLE REVIEW REPORT',
-      themeColor: '#ffffff',      // Light clean header background
-      headerTextColor: '#2d2a2a', // High-contrast technical text
+      themeColor: '#ffffff',      // Pure white Classic Print header background
+      headerTextColor: '#111111', // Crisp black technical ink
       bannerH: 24,                // 24mm standard banner height
-      logoW_p1: 37,               // 37mm cover logo width
+      logoW_p1: 36,               // 36mm cover logo width
       logoX_p1: 14,               // 14mm cover logo X margin
-      logoY_p1: 9.8,              // 9.8mm cover logo Y
-      titleFontSize: 20,          // 20pt cover title size
-      titleY: 19.9,               // 19.9mm cover title Y
+      logoY_p1: 5.5,              // 5.5mm cover logo Y
+      titleFontSize: 13,          // 13pt uppercase tracked cover title size
+      titleY: 17.5,               // 17.5mm cover title Y
       logoW_sub: 36,              // 36mm sub-page logo width
       logoX_sub: 14,              // 14mm sub-page logo X margin
-      logoY_sub: 7.7              // 7.7mm sub-page logo Y
+      logoY_sub: 5.5              // 5.5mm sub-page logo Y
     };
 
     let pdfConfig = loadPdfConfig();
@@ -9161,7 +9161,7 @@
       });
     }
 
-    const APP_VERSION = 'v4.13.20';
+    const APP_VERSION = 'v5.0.0';
 
     // ── SAO LƯU TOÀN BỘ CƠ SỞ DỮ LIỆU (BACKUP ALL) ──
     async function backupDatabase() {
@@ -17919,9 +17919,11 @@
     function getReportQuickMetrics(data) {
       const d = data || D || {};
 
-      // 1. Quality Watch-outs
+      // 1. Quality Watch-outs: count captioned defect items or note lines when photos are uncaptioned supporting evidence
       const watchPhotos = (d.watchoutPhotos || []).filter(p => p && (p.img || p.imgSub || (p.caption && p.caption.trim())));
-      const watchCount = watchPhotos.length;
+      const captionedWatchCount = watchPhotos.filter(p => p.caption && p.caption.trim()).length;
+      const watchNoteLines = (d.watchoutNotes || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).length;
+      const watchCount = captionedWatchCount > 0 ? watchPhotos.length : (watchNoteLines > 0 ? watchNoteLines : watchPhotos.length);
 
       // 2. Testing BV
       const bvList = (d.bvRows || []).filter(r => r && (r.test || r.result || r.remark));
@@ -17935,14 +17937,17 @@
       let checkedCriteria = 0;
       let passCriteria = 0;
       let failCriteria = 0;
+      let naCriteria = 0;
       const chkGroups = (d.checklist && Array.isArray(d.checklist)) ? d.checklist : [];
       chkGroups.forEach(g => {
         (g.items || []).forEach(it => {
           totalCriteria++;
           if (it.status === 'yes') { checkedCriteria++; passCriteria++; }
           else if (it.status === 'no') { checkedCriteria++; failCriteria++; }
+          else if (it.status === 'na') { naCriteria++; }
         });
       });
+      const blankCriteria = Math.max(0, totalCriteria - passCriteria - failCriteria - naCriteria);
       const pendingCriteria = totalCriteria - passCriteria; // Gom cả các mục No và các mục chưa tick
 
       // 4. Dimensions flagged
@@ -17960,6 +17965,8 @@
         checkedCriteria,
         passCriteria,
         failCriteria,
+        naCriteria,
+        blankCriteria,
         pendingCriteria,
         redDims,
         orangeDims
@@ -21001,6 +21008,55 @@
       } catch (err) { return null; }
     }
 
+    function getJpegExifOrientation(dataUrl) {
+      try {
+        if (typeof dataUrl !== 'string' || !/^data:image\/jpe?g;base64,/i.test(dataUrl)) return 1;
+        const commaIdx = dataUrl.indexOf(',');
+        if (commaIdx < 0) return 1;
+        // Decode up to 88,000 base64 chars (~66 KB) to cover APP1 EXIF header safely
+        const b64Head = dataUrl.slice(commaIdx + 1, commaIdx + 1 + 88000);
+        const padLen = b64Head.length - (b64Head.length % 4);
+        const bin = atob(b64Head.slice(0, padLen));
+        const len = bin.length;
+        if (len < 12 || bin.charCodeAt(0) !== 0xFF || bin.charCodeAt(1) !== 0xD8) return 1;
+        let offset = 2;
+        while (offset + 4 < len) {
+          if (bin.charCodeAt(offset) !== 0xFF) break;
+          const marker = bin.charCodeAt(offset + 1);
+          offset += 2;
+          if (marker === 0xD9 || marker === 0xDA) break;
+          const segLen = (bin.charCodeAt(offset) << 8) | bin.charCodeAt(offset + 1);
+          if (segLen < 2 || offset + segLen > len) break;
+          if (marker === 0xE1 && offset + 10 <= len && bin.slice(offset + 2, offset + 8) === 'Exif\x00\x00') {
+            const tiff = offset + 8;
+            if (tiff + 8 > len) return 1;
+            const little = bin.slice(tiff, tiff + 2) === 'II';
+            const u16 = (p) => little
+              ? (bin.charCodeAt(p) | (bin.charCodeAt(p + 1) << 8))
+              : ((bin.charCodeAt(p) << 8) | bin.charCodeAt(p + 1));
+            const u32 = (p) => little
+              ? ((bin.charCodeAt(p) | (bin.charCodeAt(p + 1) << 8) | (bin.charCodeAt(p + 2) << 16) | (bin.charCodeAt(p + 3) << 24)) >>> 0)
+              : (((bin.charCodeAt(p) << 24) | (bin.charCodeAt(p + 1) << 16) | (bin.charCodeAt(p + 2) << 8) | bin.charCodeAt(p + 3)) >>> 0);
+            if (u16(tiff + 2) !== 0x002A) return 1;
+            const ifd0 = tiff + u32(tiff + 4);
+            if (ifd0 + 2 > len) return 1;
+            const entries = u16(ifd0);
+            for (let e = 0; e < entries; e++) {
+              const ep = ifd0 + 2 + e * 12;
+              if (ep + 12 > len) break;
+              if (u16(ep) === 0x0112) {
+                const orient = u16(ep + 8);
+                return (orient >= 1 && orient <= 8) ? orient : 1;
+              }
+            }
+            return 1;
+          }
+          offset += segLen;
+        }
+      } catch (e) { }
+      return 1;
+    }
+
     // Pre-shrink embedded photos so jsPDF does not hold every full-size JPEG
     // while also building the final PDF in memory.
     async function preparePdfImageMap(report) {
@@ -21009,7 +21065,8 @@
       const consider = (value) => {
         if (typeof value !== 'string' || !value.startsWith('data:image')) return;
         // WebP nhỏ hơn JPEG 25-35% nên có thể lọt ngưỡng 120k; vẫn phải qua resizeImage
-        if (value.startsWith('data:image/webp') || value.length > 120000) sources.add(value);
+        // Ảnh JPEG có EXIF Orientation > 1 cũng cần qua canvas để xoay thẳng lại trước khi nhúng jsPDF
+        if (value.startsWith('data:image/webp') || value.length > 120000 || getJpegExifOrientation(value) > 1) sources.add(value);
       };
       const walkPhoto = (p) => {
         if (!p) return;
@@ -21033,12 +21090,13 @@
       let processed = 0;
       for (const src of sources) {
         try {
+          const needsOrient = getJpegExifOrientation(src) > 1;
           const small = await resizeImage(src, 1100, 0.78);
           // C-01: a WebP source must ALWAYS be mapped to its JPEG re-encode —
           // jsPDF cannot embed WebP, so "only keep if smaller" dropped compact
           // WebP photos from the PDF entirely.
           const isWebp = src.startsWith('data:image/webp');
-          if (small && small.startsWith('data:image') && (small.length < src.length || isWebp)) {
+          if (small && small.startsWith('data:image') && (small.length < src.length || isWebp || needsOrient)) {
             map.set(src, small);
           }
         } catch (err) {
@@ -21116,64 +21174,79 @@
         }
       };
 
+      const drawTrackedCenteredTitle = (text, centerY, fontSize, charSpace = 0.65) => {
+        const str = String(text || '').toUpperCase().replace(/\u2014/g, '-');
+        doc.setFont(fontFam, 'bold');
+        doc.setFontSize(fontSize);
+        const totalTextW = doc.getTextWidth(str) + Math.max(0, str.length - 1) * charSpace;
+        const startX = Math.max(M, (W - totalTextW) / 2);
+        doc.text(str, startX, centerY, { baseline: 'middle', charSpace });
+      };
+
       const addHeader = (title) => {
         doc.addPage();
-        doc.setFillColor(...themeRgb);
-        doc.rect(0, 0, W, 24, 'F');
-        if (!isDarkTheme) {
-          doc.setDrawColor(215, 220, 225);
-          doc.setLineWidth(0.35);
-          doc.line(0, 24, W, 24);
+        if (isDarkTheme) {
+          doc.setFillColor(...themeRgb);
+          doc.rect(0, 0, W, 24, 'F');
+        } else {
+          doc.setDrawColor(34, 34, 34);
+          doc.setLineWidth(0.38);
+          doc.line(M, 24, W - M, 24);
         }
         const pdfLogo = isDarkTheme ? LOGO_WHITE : LOGO_BLACK;
-        const logoW_sub = cfg.logoW_sub || 36;
+        const logoW_sub = isDarkTheme ? (cfg.logoW_sub || 36) : 36;
         const logoImg_sub = isDarkTheme ? cachedLogoWhiteImg : cachedLogoBlackImg;
         const logoAspect_sub = (logoImg_sub && logoImg_sub.naturalWidth && logoImg_sub.naturalHeight) ? (logoImg_sub.naturalWidth / logoImg_sub.naturalHeight) : 10.1587;
         const logoH_sub = logoW_sub / logoAspect_sub;
         const logoX_sub = cfg.logoX_sub || M;
-        const logoY_sub = cfg.logoY_sub || 4.2;
+        const logoY_sub = isDarkTheme ? (cfg.logoY_sub || 4.2) : 5.5;
         try {
           doc.addImage(pdfLogo, 'PNG', logoX_sub, logoY_sub, logoW_sub, logoH_sub);
         } catch (e) {
           doc.setTextColor(...companyTextRgb); doc.setFontSize(8); doc.setFont(fontFam, 'bold'); doc.text('SOFACOMPANY', M, 7);
         }
-        doc.setTextColor(...headerFooterTextRgb);
-        const topInfo = [D.model, D.desc, D.reviewer ? 'Reviewer: ' + D.reviewer : ''].filter(Boolean).join('  |  ');
-        if (topInfo) {
-          setPdfTextOpacity(0.7);
-          doc.setFontSize(7); doc.setFont(fontFam, 'normal'); doc.text(topInfo, W - M, 7, { align: 'right', baseline: 'middle' });
-          setPdfTextOpacity(1);
-        }
-        doc.setFontSize(14); doc.setFont(fontFam, 'bold'); doc.text(title.toUpperCase(), W / 2, 17, { align: 'center', baseline: 'middle' });
-        y = 32; doc.setTextColor(30, 30, 30);
+        doc.setTextColor(...(isDarkTheme ? headerFooterTextRgb : [17, 17, 17]));
+        drawTrackedCenteredTitle(title, 17.5, 12.5, 0.65);
+        y = 30; doc.setTextColor(17, 17, 17);
       };
 
       const addSafeTextBlock = (title, text, curY, maxW = W - M * 2) => {
         if (!text || !text.trim()) return curY;
         let ty = curY;
+        const headerSafeTitle = String(title || 'Comments').replace(/\s+Notes$/i, ' Comments').replace(/\u2014/g, '-');
         if (title) {
-          if (ty + 8 > BOTTOM_LIMIT) { addHeader(title); ty = y; }
+          if (ty + 10 > BOTTOM_LIMIT) { addHeader(headerSafeTitle); ty = y; }
           doc.setFont(fontFam, 'bold');
-          doc.setFontSize(9.5);
-          doc.setTextColor(40, 40, 40);
-          doc.text(title, M, ty);
+          doc.setFontSize(8.5);
+          doc.setTextColor(17, 17, 17);
+          doc.text(headerSafeTitle.toUpperCase(), M, ty, { charSpace: 0.12 });
           ty += pdfLayout.textTitleGap; // nhịp tiêu đề -> nội dung theo module (pdfLayout — INH-3/F5)
         }
-        doc.setFont(fontFam, 'normal');
-        doc.setFontSize(9);
-        doc.setTextColor(50, 45, 40);
-        const lines = doc.splitTextToSize(text, maxW);
-        for (let i = 0; i < lines.length; i++) {
-          if (ty + 5 > BOTTOM_LIMIT) {
-            addHeader(title || 'Notes');
-            ty = y;
+        const rawEntries = String(text).replace(/\u2014/g, '-').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        rawEntries.forEach((rawLine) => {
+          const cleanLine = rawLine.replace(/^[-•*]\s*/, '').trim();
+          doc.setFont(fontFam, 'normal');
+          doc.setFontSize(8.5);
+          const wrapped = doc.splitTextToSize(cleanLine || rawLine, Math.max(20, maxW - 4));
+          for (let li = 0; li < wrapped.length; li++) {
+            if (ty + 5 > BOTTOM_LIMIT) {
+              addHeader(headerSafeTitle);
+              ty = y;
+            }
+            if (li === 0) {
+              doc.setFont(fontFam, 'normal');
+              doc.setFontSize(8.5);
+              doc.setTextColor(136, 136, 136);
+              doc.text('-', M, ty);
+            }
             doc.setFont(fontFam, 'normal');
-            doc.setFontSize(9);
-            doc.setTextColor(50, 45, 40);
+            doc.setFontSize(8.5);
+            doc.setTextColor(34, 34, 34);
+            doc.text(wrapped[li], M + 3.5, ty);
+            ty += 4.2;
           }
-          doc.text(lines[i], M, ty);
-          ty += 4.5;
-        }
+          ty += 0.9;
+        });
         return ty + pdfLayout.textEndGap; // khoảng kết thúc block theo module (pdfLayout — INH-3/F5)
       };
 
@@ -21257,8 +21330,41 @@
         return chipW;
       };
 
+      const renderBalancedPhotoPair = (src1, src2, bx, by, bw, bh, opts) => {
+        if (!src1 || !src2) return null;
+        const s1 = (pdfImageMap && pdfImageMap.get(src1)) || src1;
+        const s2 = (pdfImageMap && pdfImageMap.get(src2)) || src2;
+        try {
+          const p1 = doc.getImageProperties(s1);
+          const p2 = doc.getImageProperties(s2);
+          if (p1 && p1.width && p1.height && p2 && p2.width && p2.height) {
+            const r1 = p1.width / p1.height;
+            const r2 = p2.width / p2.height;
+            const pad = (opts && opts.frameless) ? 0 : 1.0;
+            const pairGap = 1.5;
+            const innerW = bw - pad * 2;
+            const innerH = bh - pad * 2;
+            const pairH = Math.min(innerH, (innerW - pairGap) / (r1 + r2));
+            const w1 = pairH * r1;
+            const w2 = pairH * r2;
+            const totalW = w1 + pairGap + w2;
+            const startX = (opts && opts.alignLeft) ? (bx + pad) : (bx + (bw - totalW) / 2);
+            const startY = (opts && opts.alignBottom) ? (by + bh - pad - pairH) : (by + (bh - pairH) / 2);
+            addImg(src1, startX, startY, w1, pairH, opts);
+            addImg(src2, startX + w1 + pairGap, startY, w2, pairH, opts);
+            return { x: startX, y: startY, w: totalW, h: pairH };
+          }
+        } catch (e) { }
+        return null;
+      };
+
+      let _activeClassicCard = false;
+      let _activeFrameless = false;
+      let _lastCardBounds = null;
+
       const renderCard = (p, px, py, gw, cardH, opts) => {
         if (!p) return cardH;
+        _lastCardBounds = null;
         // opts.topAlign / opts.bottomAlign (chỉ lưới Recap Watch Out
         // truyền): chuyển tiếp xuống addImg để ảnh dính mép trên / mép
         // dưới khung thay vì lơ lửng giữa khung.
@@ -21266,6 +21372,8 @@
         // để thẳng lề với caption; topAlign/bottomAlign giữ nguyên vai trò
         // căn mép trên/dưới của v4.13.5.
         const imgOpts = { alignLeft: true };
+        if (_activeClassicCard) imgOpts.alignLeft = false;
+        if (_activeFrameless) imgOpts.alignBottom = true;
         if (opts && opts.topAlign) imgOpts.alignTop = true;
         else if (opts && opts.bottomAlign) imgOpts.alignBottom = true;
         const layout = p.photoLayout || (p.imgSub ? '3:1' : 'single');
@@ -21280,56 +21388,68 @@
         }
 
         if (itemSubW > 0) {
-          // Bố cục 2 ảnh (3:1 hoặc 1:1): vẽ viền ôm sát từng ảnh thật để không tạo khoảng trắng chết bên trong khung
+          if ((_activeClassicCard || _activeFrameless) && p.img && p.imgSub) {
+            const pb = renderBalancedPhotoPair(p.img, p.imgSub, px, py, gw, cardH, _activeFrameless ? { frameless: true, alignLeft: true, alignBottom: true } : imgOpts);
+            if (pb) {
+              _lastCardBounds = pb;
+              return cardH;
+            }
+          }
+          const subGap = (_activeClassicCard || _activeFrameless) ? 1.2 : 0;
+          const mainBoxW = itemMainW - subGap / 2;
+          const subBoxX = px + itemMainW + subGap / 2;
+          const subBoxW = itemSubW - subGap / 2;
           let bMain = null;
           if (p.img) {
-            bMain = addImg(p.img, px, py, itemMainW, cardH, imgOpts);
-            frameCoverImg(bMain);
+            bMain = addImg(p.img, px, py, mainBoxW, cardH, imgOpts);
+            if (!_activeClassicCard && !_activeFrameless) frameCoverImg(bMain);
           } else {
-            doc.setFillColor(248, 245, 240);
-            doc.rect(px, py, itemMainW, cardH, 'F');
             doc.setFont(fontFam, 'normal'); doc.setFontSize(7.5); doc.setTextColor(170, 165, 158);
-            doc.text('Main View', px + itemMainW / 2, py + cardH / 2, { align: 'center' });
-            doc.setDrawColor(220, 217, 210); doc.setLineWidth(0.25);
-            doc.rect(px, py, itemMainW, cardH, 'S');
+            doc.text('Main View', px + mainBoxW / 2, py + cardH / 2, { align: 'center' });
+            if (!_activeClassicCard && !_activeFrameless) {
+              doc.setDrawColor(196, 196, 196); doc.setLineWidth(0.25);
+              doc.rect(px, py, mainBoxW, cardH, 'S');
+            }
           }
 
-          // Vùng ảnh phụ (đồng bộ với ảnh chính: chỉ vẽ nền chờ khi chưa có ảnh)
           let bSub = null;
           if (p.imgSub) {
-            bSub = addImg(p.imgSub, px + itemMainW, py, itemSubW, cardH, imgOpts);
-            frameCoverImg(bSub);
+            bSub = addImg(p.imgSub, subBoxX, py, subBoxW, cardH, imgOpts);
+            if (!_activeClassicCard && !_activeFrameless) frameCoverImg(bSub);
           } else {
-            doc.setFillColor(248, 245, 240);
-            doc.rect(px + itemMainW, py, itemSubW, cardH, 'F');
             doc.setFont(fontFam, 'normal'); doc.setFontSize(7); doc.setTextColor(170, 165, 158);
-            doc.text(layout === '1:1' ? 'Side View' : 'Detail', px + itemMainW + itemSubW / 2, py + cardH / 2, { align: 'center' });
-            doc.setDrawColor(220, 217, 210); doc.setLineWidth(0.25);
-            doc.rect(px + itemMainW, py, itemSubW, cardH, 'S');
+            doc.text(layout === '1:1' ? 'Side View' : 'Detail', subBoxX + subBoxW / 2, py + cardH / 2, { align: 'center' });
+            if (!_activeClassicCard && !_activeFrameless) {
+              doc.setDrawColor(196, 196, 196); doc.setLineWidth(0.25);
+              doc.rect(subBoxX, py, subBoxW, cardH, 'S');
+            }
           }
 
           return cardH;
         } else {
           // Chế độ 1 ảnh (Single mode)
           if (p.img) {
-            const b = addImg(p.img, px, py, gw, cardH, imgOpts);
+            const b = _activeClassicCard
+              ? addImg(p.img, px + 1, py + 1, gw - 2, cardH - 2, imgOpts)
+              : addImg(p.img, px, py, gw, cardH, imgOpts);
             if (b) {
-              doc.setDrawColor(220, 217, 210);
-              doc.setLineWidth(0.25);
-              doc.rect(b.x, b.y, b.w, b.h, 'S');
-              // Trả về chiều cao nội dung THẬT đã vẽ để lưới neo caption/chip
-              // sát dưới ảnh của chính slot đó; caller cũ bỏ qua giá trị này
-              // (trước đây hàm luôn trả cardH ở nhánh này).
+              _lastCardBounds = b;
+              if (!_activeClassicCard && !_activeFrameless) {
+                doc.setDrawColor(220, 217, 210);
+                doc.setLineWidth(0.25);
+                doc.rect(b.x, b.y, b.w, b.h, 'S');
+              }
+              if (_activeClassicCard || _activeFrameless) return cardH;
               return b.y + b.h - py;
             }
           } else {
-            doc.setFillColor(248, 245, 240);
-            doc.rect(px, py, gw, cardH, 'F');
             doc.setFont(fontFam, 'normal'); doc.setFontSize(7.5); doc.setTextColor(170, 165, 158);
             doc.text('Photo View', px + gw / 2, py + cardH / 2, { align: 'center' });
-            doc.setDrawColor(220, 217, 210);
-            doc.setLineWidth(0.25);
-            doc.rect(px, py, gw, cardH, 'S');
+            if (!_activeClassicCard && !_activeFrameless) {
+              doc.setDrawColor(220, 217, 210);
+              doc.setLineWidth(0.25);
+              doc.rect(px, py, gw, cardH, 'S');
+            }
           }
 
           return cardH;
@@ -21352,9 +21472,26 @@
         // REC-1: chỉ bật ở section Watch Out của Recap (gridOpts.actionChips) —
         // các section/module khác giữ nguyên bố cục như trước.
         const showActions = !!(gridOpts && gridOpts.actionChips);
+        const framelessTesting = !!(gridOpts && gridOpts.framelessTesting);
+        const framelessGrid = !showActions;
+        const classicCard = false;
+        const testingBvRows = (framelessTesting && Array.isArray(gridOpts.bvRows)) ? gridOpts.bvRows : [];
+        const lookupTestingBadge = (cap) => {
+          const norm = String(cap || '').trim().toLowerCase();
+          if (!norm || !testingBvRows.length) return null;
+          const hit = testingBvRows.find(r => {
+            const tn = String(r.test || '').trim().toLowerCase();
+            return tn && (tn === norm || norm.startsWith(tn) || tn.startsWith(norm) || norm.includes(tn));
+          });
+          if (!hit || !hit.result) return null;
+          const rl = String(hit.result).toLowerCase();
+          if (rl === 'pass') return { label: 'PASS', rgb: [46, 125, 50] };
+          if (rl === 'fail') return { label: 'FAIL', rgb: [192, 57, 43] };
+          return null;
+        };
         const actOf = (p) => (showActions && p && woActionMeta(p.action)) ? p.action : null;
         const slotCapBlockH = (lineCount, action) => {
-          let h = lineCount > 0 ? (lineCount * 3.8 + 3.0) : 0;
+          let h = lineCount > 0 ? (lineCount * 3.8 + (classicCard ? 4.4 : 3.0)) : 0;
           if (action) h += lineCount > 0 ? 6.6 : 7.0;
           return h;
         };
@@ -21415,19 +21552,62 @@
           return h;
         };
 
-        const padX = 0;
+        const padX = classicCard ? 2.8 : 0;
+        let _curCapRaw = '';
 
         const drawCaption = (lines, px, targetW, capY) => {
           if (!lines || lines.length === 0) return;
-          doc.setFontSize(8.5);
-          doc.setTextColor(45, 40, 35);
-          if (lines.length === 1) {
+          if (framelessTesting) {
+            const rawStr = (_curCapRaw || lines.join(' ')).trim();
+            const badge = lookupTestingBadge(rawStr);
+            const rightX = (_lastCardBounds && _lastCardBounds.w > 20) ? (_lastCardBounds.x + _lastCardBounds.w) : (px + targetW);
+            const availW = Math.max(30, rightX - px);
+            const badgeW = badge ? 9.5 : 0;
+            const splitAt = rawStr.indexOf(' - ');
+            if (splitAt > 0) {
+              const titlePart = rawStr.slice(0, splitAt).trim();
+              const detailPart = rawStr.slice(splitAt + 3).trim();
+              doc.setFont(fontFam, 'bold'); doc.setFontSize(7.2); doc.setTextColor(17, 17, 17);
+              doc.text(titlePart, px, capY, { maxWidth: availW - badgeW });
+              if (badge) {
+                doc.setFont(fontFam, 'bold'); doc.setFontSize(7.0); doc.setTextColor(...badge.rgb);
+                doc.text(badge.label, rightX, capY, { align: 'right' });
+              }
+              if (detailPart) {
+                doc.setFont(fontFam, 'normal'); doc.setFontSize(7.0); doc.setTextColor(85, 85, 85);
+                const detLines = doc.splitTextToSize(detailPart, availW);
+                doc.text(detLines[0], px, capY + 3.5);
+              }
+            } else {
+              doc.setFont(fontFam, 'bold'); doc.setFontSize(7.2); doc.setTextColor(17, 17, 17);
+              const tLines = doc.splitTextToSize(rawStr, availW - badgeW);
+              doc.text(tLines[0], px, capY);
+              if (tLines.length > 1) {
+                doc.setFont(fontFam, 'normal'); doc.setFontSize(7.0); doc.setTextColor(68, 68, 68);
+                doc.text(tLines[1], px, capY + 3.5);
+              }
+              if (badge) {
+                doc.setFont(fontFam, 'bold'); doc.setFontSize(7.0); doc.setTextColor(...badge.rgb);
+                doc.text(badge.label, rightX, capY, { align: 'right' });
+              }
+            }
+            return;
+          }
+          doc.setFontSize(framelessGrid ? 8.0 : 8.5);
+          doc.setTextColor(34, 34, 34);
+          const drawY = capY;
+          if (framelessGrid) {
+            doc.setFont(fontFam, 'normal');
+            for (let li = 0; li < lines.length; li++) {
+              doc.text(lines[li], px + padX, drawY + li * 3.7);
+            }
+          } else if (lines.length === 1) {
             doc.setFont(fontFam, 'bold');
-            doc.text(lines[0], px + padX, capY);
+            doc.text(lines[0], px + padX, drawY);
           } else {
             doc.setFont(fontFam, 'normal');
-            for (let i = 0; i < lines.length; i++) {
-              doc.text(lines[i], px + padX, capY + i * 3.8);
+            for (let li = 0; li < lines.length; li++) {
+              doc.text(lines[li], px + padX, drawY + li * 3.8);
             }
           }
         };
@@ -21457,11 +21637,25 @@
             const py = y;
             const px0 = M;
 
+            _activeClassicCard = classicCard;
+            _activeFrameless = framelessGrid;
             const drawnH0 = renderCard(p0, px0, py, fullW, rowCardH, showActions ? { topAlign: true } : undefined);
+            _activeClassicCard = false;
+            _activeFrameless = false;
             const anch0 = showActions ? drawnH0 : rowCardH;
 
             const capY = py + anch0 + 3.8;
+            _curCapRaw = (p0 && p0.caption) ? p0.caption.trim() : '';
             drawCaption(capLines, px0, fullW, capY);
+            if (classicCard) {
+              const boxH0 = capLines.length > 0 ? (anch0 + capLines.length * 3.8 + 4.4) : anch0;
+              if (capLines.length > 0) {
+                doc.setDrawColor(226, 226, 226); doc.setLineWidth(0.22);
+                doc.line(px0, py + anch0, px0 + fullW, py + anch0);
+              }
+              doc.setDrawColor(196, 196, 196); doc.setLineWidth(0.25);
+              doc.rect(px0, py, fullW, boxH0, 'S');
+            }
             if (act0) {
               const meta0 = actionChipMeta(act0);
               drawActionChip(px0, actionChipTop(py, anch0, capLines.length), meta0);
@@ -21471,15 +21665,6 @@
             i++;
           } else {
             // ══════════════ NHÁNH 2: GRID_COLS THẺ MỘT HÀNG (v4.13.11) ══════════════
-            // Gom tối đa GRID_COLS thẻ thường liên tiếp (dừng trước thẻ
-            // full-width). Trước v4.13.11 nhánh này viết cứng cho 2 thẻ
-            // (p0/p1, px0/px1, anch0/anch1); nay dùng mảng để mọi thẻ
-            // trong hàng dùng CHUNG rowContentH — giữ nguyên hành vi
-            // R-06 (v4.13.5): ảnh nhỏ hơn được dời xuống (bottomAlign)
-            // cho đáy các ảnh thẳng hàng, caption + chip của mọi thẻ
-            // bắt đầu cùng một hàng ngang. Section khác (showActions
-            // false): rowContentH = rowMaxCardH nên rút gọn đúng công
-            // thức cũ.
             const rowPhotos = [];
             while (rowPhotos.length < GRID_COLS && i + rowPhotos.length < photos.length) {
               const q = photos[i + rowPhotos.length];
@@ -21487,34 +21672,60 @@
               rowPhotos.push(q);
             }
 
-            const rowMaxCardH = customCardH ? customCardH : Math.max(42, ...rowPhotos.map(q => estimateCardH(q, false)));
+            const allSingleInRow = rowPhotos.every(q => q && !q.imgSub && (q.photoLayout || 'single') === 'single');
+            const rowMaxCardH = framelessTesting
+              ? (allSingleInRow ? 51 : 40.5)
+              : (customCardH ? customCardH : Math.min(framelessGrid && !packThreeRows ? 56 : 999, Math.max(42, ...rowPhotos.map(q => estimateCardH(q, false)))));
             const textW = gw - padX * 2;
             doc.setFont(fontFam, 'normal');
-            doc.setFontSize(8.5);
+            doc.setFontSize(framelessTesting ? 7.6 : 8.5);
 
-            const capLinesArr = rowPhotos.map(q => (q && q.caption && q.caption.trim()) ? doc.splitTextToSize(q.caption.trim(), textW) : []);
+            const capLinesArr = rowPhotos.map(q => {
+              const raw = (q && q.caption && q.caption.trim()) ? q.caption.trim() : '';
+              if (!raw) return [];
+              if (framelessTesting && raw.indexOf(' - ') > 0) return [raw.slice(0, raw.indexOf(' - ')), raw.slice(raw.indexOf(' - ') + 3)];
+              return doc.splitTextToSize(raw, textW);
+            });
             const actArr = rowPhotos.map(q => actOf(q));
             const estArr = rowPhotos.map(q => showActions ? estContentH(q, gw, rowMaxCardH) : rowMaxCardH);
             const rowContentH = showActions ? Math.max(...estArr) : rowMaxCardH;
+            const rowHasCap = capLinesArr.some(arr => arr.length > 0);
+            const rowMaxCapLines = rowHasCap ? Math.max(...capLinesArr.map(arr => arr.length)) : 0;
+            const classicCapZoneH = rowHasCap ? (rowMaxCapLines * 3.8 + 4.4) : 0;
             const rowTotalH = Math.max(...rowPhotos.map((q, k) => (showActions ? rowContentH : estArr[k]) + slotCapBlockH(capLinesArr[k].length, actArr[k]))) + gapY;
+            const effectiveRowH = (classicCard && rowHasCap) ? (rowMaxCardH + classicCapZoneH + gapY) : rowTotalH;
 
-            if (y + rowTotalH > BOTTOM_LIMIT) {
+            if (y + effectiveRowH > BOTTOM_LIMIT) {
               addHeader(headerTitle);
             }
 
             const py = y;
             rowPhotos.forEach((q, k) => {
               const px = M + k * (gw + gapX);
+              _activeClassicCard = classicCard;
+              _activeFrameless = framelessGrid;
               renderCard(q, px, py, gw, showActions ? rowContentH : rowMaxCardH, showActions ? { bottomAlign: true } : undefined);
+              _activeClassicCard = false;
+              _activeFrameless = false;
               const anch = showActions ? rowContentH : rowMaxCardH;
+              _curCapRaw = (q && q.caption) ? q.caption.trim() : '';
               drawCaption(capLinesArr[k], px, gw, py + anch + 3.8);
+              if (classicCard) {
+                const cardBoxH = anch + classicCapZoneH;
+                if (rowHasCap) {
+                  doc.setDrawColor(226, 226, 226); doc.setLineWidth(0.22);
+                  doc.line(px, py + anch, px + gw, py + anch);
+                }
+                doc.setDrawColor(196, 196, 196); doc.setLineWidth(0.25);
+                doc.rect(px, py, gw, cardBoxH, 'S');
+              }
               if (actArr[k]) {
                 const meta = actionChipMeta(actArr[k]);
                 drawActionChip(px, actionChipTop(py, anch, capLinesArr[k].length), meta);
               }
             });
 
-            y += rowTotalH;
+            y += effectiveRowH;
             i += rowPhotos.length;
           }
         }
@@ -21536,32 +21747,31 @@
       };
 
       // ================= 1. OVERALL =================
-      doc.setFillColor(...themeRgb);
       const bannerH = cfg.bannerH || 24;
-      doc.rect(0, 0, W, bannerH, 'F');
-      if (!isDarkTheme) {
-        doc.setDrawColor(215, 220, 225);
-        doc.setLineWidth(0.35);
-        doc.line(0, bannerH, W, bannerH);
+      if (isDarkTheme) {
+        doc.setFillColor(...themeRgb);
+        doc.rect(0, 0, W, bannerH, 'F');
+      } else {
+        doc.setDrawColor(34, 34, 34);
+        doc.setLineWidth(0.38);
+        doc.line(M, bannerH, W - M, bannerH);
       }
       const pdfLogo = isDarkTheme ? LOGO_WHITE : LOGO_BLACK;
-      const logoW_p1 = cfg.logoW_p1 || 44;
+      const logoW_p1 = isDarkTheme ? (cfg.logoW_p1 || 44) : 36;
       const logoImg_p1 = isDarkTheme ? cachedLogoWhiteImg : cachedLogoBlackImg;
-        const logoAspect_p1 = (logoImg_p1 && logoImg_p1.naturalWidth && logoImg_p1.naturalHeight) ? (logoImg_p1.naturalWidth / logoImg_p1.naturalHeight) : 10.1587;
-        const logoH_p1 = logoW_p1 / logoAspect_p1;
+      const logoAspect_p1 = (logoImg_p1 && logoImg_p1.naturalWidth && logoImg_p1.naturalHeight) ? (logoImg_p1.naturalWidth / logoImg_p1.naturalHeight) : 10.1587;
+      const logoH_p1 = logoW_p1 / logoAspect_p1;
       const logoX_p1 = cfg.logoX_p1 || M;
-      const logoY_p1 = cfg.logoY_p1 || 6.2;
+      const logoY_p1 = isDarkTheme ? (cfg.logoY_p1 || 6.2) : 5.5;
       try {
         doc.addImage(pdfLogo, 'PNG', logoX_p1, logoY_p1, logoW_p1, logoH_p1);
       } catch (e) {
         doc.setTextColor(...companyTextRgb); doc.setFontSize(9); doc.setFont(fontFam, 'bold'); doc.text('SOFACOMPANY', M, 9);
       }
-      doc.setTextColor(...headerFooterTextRgb);
-      doc.setFont(fontFam, 'bold');
-      doc.setFontSize(cfg.titleFontSize || 16);
+      doc.setTextColor(...(isDarkTheme ? headerFooterTextRgb : [17, 17, 17]));
       const titleToPrint = (D && D.reportTitle && D.reportTitle.trim()) ? D.reportTitle.trim() : defaultPdfTitle;
-      doc.text(titleToPrint, W / 2, cfg.titleY || 16, { align: 'center', baseline: 'middle' });
-      y = bannerH + 6;
+      drawTrackedCenteredTitle(titleToPrint, isDarkTheme ? (cfg.titleY || 16) : 17.5, isDarkTheme ? (cfg.titleFontSize || 16) : 13, 0.7);
+      y = bannerH + 5;
 
       // INH-3/F5: the field list is the module's pdfLayout.infoFields
       // (Recap: no Dimension row — the same fields its form hides, F4).
@@ -21569,54 +21779,78 @@
 
       // Bỏ qua mọi trường có nhãn trống (lưới an toàn cho mọi module) để PDF
       // không hiện ô vô nghĩa chỉ có dấu ":" — trường có nhãn nhưng trống
-      // giá trị vẫn hiện "—" như trước.
+      // giá trị vẫn hiện "-" chuẩn Classic Print.
       const visibleInfoRows = infoRows.filter(row => row && row[0] && String(row[0]).trim());
-      const hw = (W - M * 2) / 2 - 2;
+      const infoTableW = W - M * 2;
+      const infoHalfW = infoTableW / 2;
+      const infoLabelW = 27;
+      const infoRowH = 7.4;
       for (let i = 0; i < visibleInfoRows.length; i += 2) {
         const [l1, v1] = visibleInfoRows[i];
         const secondRow = visibleInfoRows[i + 1] || null;
-        const cellW = secondRow ? hw : (W - M * 2);
-        doc.setFillColor(248, 246, 242); doc.rect(M, y, cellW, 9, 'FD');
-        doc.setFont(fontFam, 'bold'); doc.setFontSize(8.5); doc.setTextColor(100, 95, 90); doc.text(l1 + ':', M + 2, y + 5.9);
-        doc.setFont(fontFam, 'normal'); doc.setTextColor(20, 20, 20); doc.text(String(v1 || '—'), M + 24, y + 5.9);
+        doc.setDrawColor(196, 196, 196); doc.setLineWidth(0.25);
+        doc.rect(M, y, infoTableW, infoRowH, 'S');
+        doc.line(M + infoLabelW, y, M + infoLabelW, y + infoRowH);
+        doc.setFont(fontFam, 'normal'); doc.setFontSize(8); doc.setTextColor(118, 118, 118);
+        doc.text(String(l1), M + 2.5, y + 4.9);
+        const isBold1 = l1 === 'Model No.' || l1 === 'Description';
+        doc.setFont(fontFam, isBold1 ? 'bold' : 'normal'); doc.setFontSize(8.5); doc.setTextColor(17, 17, 17);
+        doc.text(String(v1 || '-').replace(/\u2014/g, '-'), M + infoLabelW + 2.5, y + 4.9, { maxWidth: (secondRow ? infoHalfW : infoTableW) - infoLabelW - 4 });
         if (secondRow) {
           const [l2, v2] = secondRow;
-          doc.setFillColor(248, 246, 242); doc.rect(M + hw + 4, y, hw, 9, 'FD');
-          doc.setFont(fontFam, 'bold'); doc.setFontSize(8.5); doc.setTextColor(100, 95, 90); doc.text(l2 + ':', M + hw + 6, y + 5.9);
-          doc.setFont(fontFam, 'normal'); doc.setTextColor(20, 20, 20); doc.text(String(v2 || '—'), M + hw + 26, y + 5.9);
+          doc.setDrawColor(196, 196, 196); doc.setLineWidth(0.25);
+          doc.line(M + infoHalfW, y, M + infoHalfW, y + infoRowH);
+          doc.line(M + infoHalfW + infoLabelW, y, M + infoHalfW + infoLabelW, y + infoRowH);
+          doc.setFont(fontFam, 'normal'); doc.setFontSize(8); doc.setTextColor(118, 118, 118);
+          doc.text(String(l2), M + infoHalfW + 2.5, y + 4.9);
+          const isBold2 = l2 === 'Model No.' || l2 === 'Description';
+          doc.setFont(fontFam, isBold2 ? 'bold' : 'normal'); doc.setFontSize(8.5); doc.setTextColor(17, 17, 17);
+          doc.text(String(v2 || '-').replace(/\u2014/g, '-'), M + infoHalfW + infoLabelW + 2.5, y + 4.9, { maxWidth: infoHalfW - infoLabelW - 4 });
         }
-        y += 10;
+        y += infoRowH;
       } y += pdfLayout.afterInfoGap; // khoảng trước tiêu đề OVERVIEW theo module (pdfLayout — INH-3/F5)
 
+      const chkColXs = [M + 27, M + 58, M + 93, M + 143];
       const chkLine = (label, group) => {
-        doc.setFont(fontFam, 'bold'); doc.setFontSize(8.5); doc.setTextColor(80, 75, 70); doc.text(label + ':', M, y + 3.5); let cx = M + 18;
-        const checkFillRgb = isDarkTheme ? themeRgb : [30, 30, 30];
-        const checkBorderRgb = isDarkTheme ? themeRgb : [30, 30, 30];
-        CHECK_OPTS[group].forEach(k => {
-          if (!!((D.checks || {})[group]?.[k])) {
-            doc.setFillColor(...checkFillRgb);
-            doc.setDrawColor(...checkBorderRgb);
+        doc.setFont(fontFam, 'normal'); doc.setFontSize(8); doc.setTextColor(118, 118, 118);
+        doc.text(label, M + 2.5, y + 3.4);
+        CHECK_OPTS[group].forEach((k, idx) => {
+          const cx = chkColXs[idx] !== undefined ? chkColXs[idx] : (M + 27 + idx * 36);
+          const isChecked = !!((D.checks || {})[group]?.[k]);
+          if (isChecked) {
+            doc.setFillColor(26, 26, 26);
+            doc.setDrawColor(26, 26, 26);
             doc.setLineWidth(0.2);
-            doc.rect(cx, y + 1, 3, 3, 'FD');
+            doc.rect(cx, y + 0.8, 2.8, 2.8, 'FD');
             doc.setDrawColor(255, 255, 255);
-            doc.setLineWidth(0.38);
-            doc.line(cx + 0.65, y + 2.45, cx + 1.3, y + 3.05);
-            doc.line(cx + 1.3, y + 3.05, cx + 2.45, y + 1.55);
+            doc.setLineWidth(0.4);
+            doc.line(cx + 0.6, y + 2.2, cx + 1.2, y + 2.8);
+            doc.line(cx + 1.2, y + 2.8, cx + 2.25, y + 1.35);
+            doc.setFont(fontFam, 'bold'); doc.setFontSize(8); doc.setTextColor(17, 17, 17);
           } else {
-            doc.setDrawColor(180, 175, 170);
-            doc.setLineWidth(0.2);
-            doc.rect(cx, y + 1, 3, 3, 'S');
+            doc.setDrawColor(194, 194, 194);
+            doc.setLineWidth(0.22);
+            doc.rect(cx, y + 0.8, 2.8, 2.8, 'S');
+            doc.setFont(fontFam, 'normal'); doc.setFontSize(8); doc.setTextColor(158, 158, 158);
           }
-          doc.setFont(fontFam, 'normal'); doc.setFontSize(8); doc.setTextColor(40, 40, 40); doc.text(k, cx + 4.5, y + 3.8); cx += doc.getTextWidth(k) + 11;
-        }); y += 6.5;
+          doc.text(k, cx + 4.2, y + 3.4);
+        });
+        y += 5.8;
       };
       // INH-3/F5+F4: the Stage/Sample/Comfort/Rating lines follow the SAME
       // form config that hides those check-rows in the editor
       // (form.hiddenIds) — Recap hides all four, so it draws none.
       const chkGroups = [['Stage', 'stage'], ['Sample', 'sample'], ['Comfort', 'comfort'], ['Rating', 'rating']]
         .filter(([, g]) => !(modConfig.form.hiddenIds || []).includes('row_' + g));
-      chkGroups.forEach(([label, g]) => { chkLine(label, g); });
-      if (chkGroups.length > 0) y += 2.5;
+      if (chkGroups.length > 0) {
+        doc.setDrawColor(196, 196, 196); doc.setLineWidth(0.25);
+        doc.line(M, y, W - M, y);
+        y += 2.2;
+        chkGroups.forEach(([label, g]) => { chkLine(label, g); });
+        doc.setDrawColor(196, 196, 196); doc.setLineWidth(0.25);
+        doc.line(M, y + 0.4, W - M, y + 0.4);
+        y += 4.2;
+      }
 
       // ================= EXECUTIVE QUALITY SUMMARY STRIP (DYNAMIC WRAP & AUTO-HEIGHT) =================
       // Recap: KHÔNG vẽ thanh này ở đầu trang — khối QUALITY SUMMARY (REC-1)
@@ -21624,96 +21858,103 @@
       if (!isRecap) {
       const qm = getReportQuickMetrics(D);
       const sumBoxW = W - M * 2;
-      const badgeH = 5.6;
+      const sumTitleW = 34;
 
       const pdfBadges = [];
       // 1. Watch-out (INH-2/F9: the old Recap twin branch of this block was
       // unreachable — the whole strip only runs for non-Recap reports — and
       // is gone; this is the exact code path that always ran.)
       if (qm.watchCount > 0) {
-        pdfBadges.push({ text: `${qm.watchCount} Watch-out${qm.watchCount > 1 ? 's' : ''}`, bg: [253, 240, 240], border: [226, 75, 74], textCol: [180, 40, 40], isAlert: true });
+        pdfBadges.push({ text: `${qm.watchCount} Watch-out${qm.watchCount > 1 ? 's' : ''}`, dot: [217, 119, 6], isAlert: true });
       } else {
-        pdfBadges.push({ text: "0 Watch-outs", bg: [237, 247, 238], border: [52, 168, 83], textCol: [30, 120, 50], isAlert: false });
+        pdfBadges.push({ text: "0 Watch-outs", dot: [46, 125, 50], isAlert: false });
       }
 
       // 2-4. Testing / Checklist / Dimension: Recap không có các module này nên
       // chỉ hiện chip Watch-outs ở trên — mọi điều kiện dưới đây đều gác !isRecap.
       // 2. Testing BV
       if (!isRecap && qm.totalTests === 0) {
-        pdfBadges.push({ text: "No Lab Tests", bg: [240, 237, 232], border: [140, 135, 130], textCol: [70, 65, 60], isAlert: false });
+        pdfBadges.push({ text: "No Lab Tests", dot: [118, 118, 118], isAlert: false });
       } else if (!isRecap && qm.failedTests > 0) {
-        pdfBadges.push({ text: `${qm.failedTests}/${qm.totalTests} Tests Failed`, bg: [253, 240, 240], border: [226, 75, 74], textCol: [180, 40, 40], isAlert: true });
+        pdfBadges.push({ text: `${qm.failedTests}/${qm.totalTests} Tests Failed`, dot: [192, 57, 43], isAlert: true });
       } else if (!isRecap && qm.passedTests === qm.totalTests) {
-        pdfBadges.push({ text: `All Tests Passed (${qm.passedTests}/${qm.totalTests})`, bg: [237, 247, 238], border: [52, 168, 83], textCol: [30, 120, 50], isAlert: false });
+        pdfBadges.push({ text: `All Tests Passed (${qm.passedTests}/${qm.totalTests})`, dot: [46, 125, 50], isAlert: false });
       } else if (!isRecap) {
-        pdfBadges.push({ text: `${qm.passedTests}/${qm.totalTests} Passed (${qm.pendingTests || (qm.totalTests - qm.passedTests)} Pending)`, bg: [253, 247, 236], border: [232, 144, 32], textCol: [180, 83, 9], isAlert: true });
+        pdfBadges.push({ text: `${qm.passedTests}/${qm.totalTests} Passed (${qm.pendingTests || (qm.totalTests - qm.passedTests)} Pending)`, dot: [217, 119, 6], isAlert: true });
       }
 
       // 3. Checklist
       if (!isRecap && qm.totalCriteria > 0) {
         if (qm.passCriteria === qm.totalCriteria) {
-          pdfBadges.push({ text: `Checklist (${qm.totalCriteria}/${qm.totalCriteria})`, bg: [237, 247, 238], border: [52, 168, 83], textCol: [30, 120, 50], isAlert: false });
+          pdfBadges.push({ text: `Checklist: ${qm.totalCriteria} Yes`, dot: [46, 125, 50], isAlert: false });
         } else {
-          const pendingCount = qm.pendingCriteria !== undefined ? qm.pendingCriteria : (qm.totalCriteria - qm.passCriteria);
-          pdfBadges.push({ text: `Checklist: ${qm.passCriteria}/${qm.totalCriteria} (${pendingCount} Pending)`, bg: [253, 247, 236], border: [232, 144, 32], textCol: [180, 83, 9], isAlert: true });
+          const clParts = [`${qm.passCriteria} Yes`];
+          if (qm.failCriteria > 0) clParts.push(`${qm.failCriteria} No`);
+          if (qm.naCriteria > 0) clParts.push(`${qm.naCriteria} N/A`);
+          const blankCnt = qm.blankCriteria !== undefined ? qm.blankCriteria : Math.max(0, qm.totalCriteria - qm.passCriteria - qm.failCriteria - (qm.naCriteria || 0));
+          if (blankCnt > 0) clParts.push(`${blankCnt} Blank`);
+          pdfBadges.push({ text: `Checklist: ${clParts.join(' · ')}`, dot: qm.failCriteria > 0 ? [192, 57, 43] : [217, 119, 6], isAlert: true });
         }
       }
 
       // 4. Dimension (nếu có vấn đề phát hiện)
       if (!isRecap && (qm.redDims > 0 || qm.orangeDims > 0)) {
         const dimTotal = qm.redDims + qm.orangeDims;
-        pdfBadges.push({ text: `${dimTotal} Dim Issue${dimTotal > 1 ? 's' : ''}`, bg: [253, 247, 236], border: [232, 144, 32], textCol: [180, 83, 9], isAlert: true });
+        pdfBadges.push({ text: `${dimTotal} Dim Issue${dimTotal > 1 ? 's' : ''}`, dot: [217, 119, 6], isAlert: true });
       }
 
-      // Tính toán trước chiều rộng và số dòng để không bao giờ bị tràn lề phải (W - M)
-      doc.setFont(fontFam, 'bold');
-      doc.setFontSize(7.5);
-      let calcX = M + 3;
-      let lineCount = 1;
+      // Tính toán trước chiều rộng để giữ 1 hàng thuần trắng (hoặc xuống hàng nếu quá 4 mục)
+      doc.setFont(fontFam, 'normal');
+      doc.setFontSize(8);
+      const sumAvailW = sumBoxW - sumTitleW;
+      const sumRows = [[]];
+      let curSumRowW = 0;
       pdfBadges.forEach(b => {
-        b.width = doc.getTextWidth(b.text) + 8;
-        if (calcX + b.width > W - M - 3 && calcX > M + 3) {
-          lineCount++;
-          calcX = M + 3 + b.width + 3;
+        b.cellW = doc.getTextWidth(b.text) + 10.5;
+        if (curSumRowW + b.cellW > sumAvailW && sumRows[sumRows.length - 1].length > 0) {
+          sumRows.push([b]);
+          curSumRowW = b.cellW;
         } else {
-          calcX += b.width + 3;
+          sumRows[sumRows.length - 1].push(b);
+          curSumRowW += b.cellW;
         }
       });
 
-      const sumBoxH = lineCount === 1 ? 13.5 : (13.5 + (lineCount - 1) * (badgeH + 2));
-      doc.setFillColor(248, 246, 242);
-      doc.setDrawColor(225, 220, 212);
+      const sumRowH = 8.4;
+      const sumBoxH = sumRows.length * sumRowH;
+      doc.setDrawColor(196, 196, 196);
       doc.setLineWidth(0.25);
-      doc.rect(M, y, sumBoxW, sumBoxH, 'FD');
+      doc.rect(M, y, sumBoxW, sumBoxH, 'S');
+      doc.line(M + sumTitleW, y, M + sumTitleW, y + sumBoxH);
 
-      // Tiêu đề nhỏ thanh lịch
       doc.setFont(fontFam, 'bold');
-      doc.setFontSize(6.8);
-      doc.setTextColor(140, 130, 122);
-      doc.text("QUALITY SUMMARY", M + 3, y + 3.8);
+      doc.setFontSize(7.2);
+      doc.setTextColor(74, 74, 74);
+      doc.text("QUALITY SUMMARY", M + 3, y + 5.2);
 
-      // Vẽ các Badges xuống dòng mượt mà
-      let bX = M + 3;
-      let bY = y + 5.5;
-      pdfBadges.forEach(b => {
-        if (bX + b.width > W - M - 3 && bX > M + 3) {
-          bX = M + 3;
-          bY += badgeH + 2;
+      sumRows.forEach((rowItems, rIdx) => {
+        const rowY = y + rIdx * sumRowH;
+        if (rIdx > 0) {
+          doc.setDrawColor(226, 226, 226); doc.setLineWidth(0.22);
+          doc.line(M + sumTitleW, rowY, W - M, rowY);
         }
-        doc.setFillColor(...b.bg);
-        doc.setDrawColor(...b.border);
-        doc.setLineWidth(0.2);
-        doc.rect(bX, bY, b.width, badgeH, 'FD');
-
-        doc.setFillColor(...b.border);
-        doc.circle(bX + 3.2, bY + badgeH / 2, 1.1, 'F');
-
-        doc.setTextColor(...b.textCol);
-        doc.setFont(fontFam, 'bold');
-        doc.setFontSize(7.5);
-        doc.text(b.text, bX + 6.2, bY + 4.0);
-
-        bX += b.width + 3;
+        const usedW = rowItems.reduce((acc, it) => acc + it.cellW, 0);
+        const extraPerCell = (sumAvailW - usedW) / Math.max(1, rowItems.length);
+        let cx = M + sumTitleW;
+        rowItems.forEach((b, bIdx) => {
+          const cw = b.cellW + extraPerCell;
+          if (bIdx > 0) {
+            doc.setDrawColor(226, 226, 226); doc.setLineWidth(0.22);
+            doc.line(cx, rowY, cx, rowY + sumRowH);
+          }
+          doc.setFillColor(...b.dot);
+          doc.rect(cx + 3.2, rowY + (sumRowH - 1.8) / 2, 1.8, 1.8, 'F');
+          doc.setFont(fontFam, 'normal');
+          doc.setFontSize(8);
+          doc.setTextColor(17, 17, 17);
+          doc.text(b.text, cx + 6.8, rowY + 5.3);
+          cx += cw;
+        });
       });
 
       y += sumBoxH + 8.5;
@@ -21754,8 +21995,16 @@
       const coverTrailGap = pdfLayout.coverTrailGap;
       const totalContentW = W - M * 2; // ~182mm
 
+      const drawCoverCaption = (titleText, barX, barY, barW) => {
+        if (!titleText) return;
+        doc.setTextColor(118, 118, 118);
+        doc.setFont(fontFam, 'normal');
+        doc.setFontSize(7.5);
+        doc.text(titleText.toUpperCase(), barX + barW / 2, barY + (barH / 2) + 1.2, { align: 'center', maxWidth: barW - 2, charSpace: 0.45 });
+      };
+
       if (validCovers.length > 0) {
-        doc.setFont(fontFam, 'bold'); doc.setFontSize(9.5); doc.setTextColor(40, 40, 40); doc.text("OVERVIEW", M, y); y += 6.5;
+        doc.setFont(fontFam, 'bold'); doc.setFontSize(8.5); doc.setTextColor(17, 17, 17); doc.text("OVERVIEW", M, y); y += 6.5;
 
         const hasFull = validCovers.some(c => c.isFull);
 
@@ -21765,11 +22014,6 @@
           const numNormal = validCovers.length - numFull;
 
           // Xác định kích thước động tối ưu cho từng tổ hợp:
-          // 1) 1 ảnh lớn + ảnh nhỏ: Ảnh lớn bứt phá ph = 86mm, pw = 140mm (cao gần gấp đôi ảnh nhỏ)
-          // 2) 2+ ảnh lớn: pw = 125mm; ph = 68mm mặc định, riêng Recap
-          //    (pdfLayout.coverFullPairH = 96) để ảnh 4:3 vẽ đủ 125×94mm
-          //    như bản mẫu Hung duyệt 2026-11-25 — trang cân đối, hết lọt thỏm.
-          // 3) 1 ảnh lớn đơn độc: ph = 96mm, pw = 145mm
           let largePw, largePh, smallPw, smallPh;
           if (numFull >= 2) {
             largePw = 125;
@@ -21782,8 +22026,8 @@
             smallPw = (totalContentW - gapX) / 2;
             smallPh = 56;
           } else {
-            largePw = 145;
-            largePh = 96;
+            largePw = !isRecap ? totalContentW : 145;
+            largePh = !isRecap ? Math.min(136.5, Math.max(96, BOTTOM_LIMIT - y - barH - 6)) : 96;
             smallPw = (totalContentW - gapX) / 2;
             smallPh = 56;
           }
@@ -21808,12 +22052,9 @@
                 barW = bounds.w;
                 barY = bounds.y + bounds.h;
               }
-              frameCoverImg(bounds);
+              if (isRecap) frameCoverImg(bounds);
               if (c0.title) {
-                doc.setFillColor(245, 242, 237);
-                doc.rect(barX, barY, barW, barH, 'F');
-                doc.setTextColor(80, 75, 70); doc.setFont(fontFam, 'bold'); doc.setFontSize(7.5);
-                doc.text(c0.title.toUpperCase(), barX + barW / 2, barY + (barH / 2) + 1, { align: 'center', maxWidth: barW - 2 });
+                drawCoverCaption(c0.title, barX, barY, barW);
                 y = barY + barH + gapY;
               } else {
                 y = barY + gapY;
@@ -21838,12 +22079,9 @@
                   barW = bounds.w;
                   barY = bounds.y + bounds.h;
                 }
-                frameCoverImg(bounds);
+                if (isRecap) frameCoverImg(bounds);
                 if (c.title) {
-                  doc.setFillColor(245, 242, 237);
-                  doc.rect(barX, barY, barW, barH, 'F');
-                  doc.setTextColor(80, 75, 70); doc.setFont(fontFam, 'bold'); doc.setFontSize(7.5);
-                  doc.text(c.title.toUpperCase(), barX + barW / 2, barY + (barH / 2) + 1, { align: 'center', maxWidth: barW - 2 });
+                  drawCoverCaption(c.title, barX, barY, barW);
                   if (barY + barH > maxY) maxY = barY + barH;
                 } else {
                   if (barY > maxY) maxY = barY;
@@ -21856,12 +22094,12 @@
           }
           y += 2;
         } else if (validCovers.length === 1) {
-          // 1 ẢNH DUY NHẤT: CÂN ĐỐI, CĂN CHÍNH GIỮA TRỌNG TÂM THỊ GIÁC (KHÔNG BÈ 100% OVER, KHÔNG BỊ HẪNG TRÊN DƯỚI)
+          // 1 ẢNH DUY NHẤT: Classic Print tràn mép nội dung M..W-M; Recap giữ bố cục gốc
           const c = validCovers[0];
-          const pw = 126; // Chiều rộng cân đối (~69% trang)
-          const ph = 88;  // Chiều cao cân đối, sắc nét
-          const px = (W - pw) / 2; // Căn chính giữa trang bìa
-          const py = y + pdfLayout.singleCoverDrop; // Hạ nhẹ xuống trọng tâm quang học (Optical Center) để trang bìa thuận mắt — Recap (drop 0): ảnh dính sát tiêu đề theo nhịp trang chung (pdfLayout — INH-3/F5)
+          const pw = !isRecap ? totalContentW : 126;
+          const py = y + pdfLayout.singleCoverDrop;
+          const ph = !isRecap ? Math.min(136.5, Math.max(88, BOTTOM_LIMIT - py - barH - 4)) : 88;
+          const px = !isRecap ? M : (W - pw) / 2;
 
           let barX = px;
           let barY = py + ph;
@@ -21873,15 +22111,10 @@
             barW = bounds.w;
             barY = bounds.y + bounds.h;
           }
-          frameCoverImg(bounds);
+          if (isRecap) frameCoverImg(bounds);
 
           if (c.title) {
-            doc.setFillColor(245, 242, 237);
-            doc.rect(barX, barY, barW, barH, 'F');
-            doc.setTextColor(80, 75, 70);
-            doc.setFont(fontFam, 'bold');
-            doc.setFontSize(7.5);
-            doc.text(c.title.toUpperCase(), barX + barW / 2, barY + (barH / 2) + 1, { align: 'center', maxWidth: barW - 2 });
+            drawCoverCaption(c.title, barX, barY, barW);
             y = barY + barH + coverTrailGap;
           } else {
             y = barY + coverTrailGap;
@@ -21905,15 +22138,10 @@
               barW = bounds.w;
               barY = bounds.y + bounds.h;
             }
-            frameCoverImg(bounds);
+            if (isRecap) frameCoverImg(bounds);
 
             if (c.title) {
-              doc.setFillColor(245, 242, 237);
-              doc.rect(barX, barY, barW, barH, 'F');
-              doc.setTextColor(80, 75, 70);
-              doc.setFont(fontFam, 'bold');
-              doc.setFontSize(7.5);
-              doc.text(c.title.toUpperCase(), barX + barW / 2, barY + (barH / 2) + 1, { align: 'center', maxWidth: barW - 2 });
+              drawCoverCaption(c.title, barX, barY, barW);
               if (barY + barH > maxY) maxY = barY + barH;
             } else {
               if (barY > maxY) maxY = barY;
@@ -21941,16 +22169,11 @@
               barW = bounds.w;
               barY = bounds.y + bounds.h;
             }
-            frameCoverImg(bounds);
+            if (isRecap) frameCoverImg(bounds);
 
-            doc.setFillColor(245, 242, 237);
-            doc.rect(barX, barY, barW, barH, 'F');
-            doc.setTextColor(80, 75, 70);
-            doc.setFont(fontFam, 'bold');
-            doc.setFontSize(7.5);
-            doc.text(c.title.toUpperCase(), barX + barW / 2, barY + (barH / 2) + 1, { align: 'center', maxWidth: barW - 2 });
+            drawCoverCaption(c.title, barX, barY, barW);
 
-            if (barY + barH > maxY) maxY = barY + barH;
+            if (barY + (c.title ? barH : 0) > maxY) maxY = barY + (c.title ? barH : 0);
           });
 
           // Ảnh 3 hàng dưới căn giữa
@@ -21967,16 +22190,11 @@
             barW3 = bounds3.w;
             barY3 = bounds3.y + bounds3.h;
           }
-          frameCoverImg(bounds3);
+          if (isRecap) frameCoverImg(bounds3);
 
-          doc.setFillColor(245, 242, 237);
-          doc.rect(barX3, barY3, barW3, barH, 'F');
-          doc.setTextColor(80, 75, 70);
-          doc.setFont(fontFam, 'bold');
-          doc.setFontSize(7.5);
-          doc.text(c3.title.toUpperCase(), barX3 + barW3 / 2, barY3 + (barH / 2) + 1, { align: 'center', maxWidth: barW3 - 2 });
+          drawCoverCaption(c3.title, barX3, barY3, barW3);
 
-          y = barY3 + barH + gapY;
+          y = barY3 + (c3.title ? barH : 0) + gapY;
         } else {
           // 4 ẢNH TRỞ LÊN: LƯỚI 2x2 TIÊU CHUẨN (ĐẢM BẢO 4 ẢNH NHỎ VỪA KHÍT 1 TRANG)
           const pw = (totalContentW - gapX) / 2;
@@ -22000,14 +22218,9 @@
               barW = bounds.w;
               barY = bounds.y + bounds.h;
             }
-            frameCoverImg(bounds);
+            if (isRecap) frameCoverImg(bounds);
 
-            doc.setFillColor(245, 242, 237);
-            doc.rect(barX, barY, barW, barH, 'F');
-            doc.setTextColor(80, 75, 70);
-            doc.setFont(fontFam, 'bold');
-            doc.setFontSize(7.5);
-            doc.text(c.title.toUpperCase(), barX + barW / 2, barY + (barH / 2) + 1, { align: 'center', maxWidth: barW - 2 });
+            drawCoverCaption(c.title, barX, barY, barW);
           });
 
           y += (ph + barH) * 2 + gapY + 2;
@@ -22030,7 +22243,7 @@
         const qsHasContent = recapSummary.total === 0 || !!mainText || recapChecklist.total > 0;
         if (qsHasContent) {
         if (y + 16 > BOTTOM_LIMIT) addHeader('QUALITY SUMMARY');
-        doc.setFont(fontFam, 'bold'); doc.setFontSize(9.5); doc.setTextColor(40, 40, 40);
+        doc.setFont(fontFam, 'bold'); doc.setFontSize(8.5); doc.setTextColor(17, 17, 17);
         doc.text("QUALITY SUMMARY", M, y); y += 6.5;
 
         if (recapSummary.total === 0) {
@@ -22129,7 +22342,7 @@
                 const ctx = canvas.getContext('2d');
                 ctx.clearRect(0, 0, 72, 72);
                 ctx.scale(72 / 24, 72 / 24);
-                ctx.strokeStyle = '#e89020';
+                ctx.strokeStyle = '#D97706';
                 ctx.lineWidth = 2.4;
                 ctx.lineCap = 'round';
                 ctx.lineJoin = 'round';
@@ -22155,11 +22368,10 @@
 
             const drawDimStatusShapePdf = (shapeType, sx, sy, r = 1.6) => {
               if (shapeType === 'color-pending' || shapeType === 'pending') {
-                doc.setDrawColor(156, 163, 175);
-                doc.setLineWidth(0.45);
-                doc.circle(sx, sy, r, 'S');
+                // Classic Print V4: không vẽ icon Pending cho mục chưa có số đối chiếu Drawing (ví dụ Weight)
+                return;
               } else if (shapeType === 'color-red' || shapeType === 'not_ok') {
-                doc.setDrawColor(226, 75, 74);
+                doc.setDrawColor(220, 38, 38);
                 doc.setLineWidth(0.55);
                 const d = r * 0.85;
                 doc.line(sx - d, sy - d, sx + d, sy + d);
@@ -22170,11 +22382,11 @@
                   const iconSize = r * 2.2;
                   doc.addImage(iconUrl, 'PNG', sx - iconSize / 2, sy - iconSize / 2, iconSize, iconSize);
                 } else {
-                  doc.setFillColor(210, 138, 20);
+                  doc.setFillColor(217, 119, 6);
                   doc.circle(sx, sy, r, 'F');
                 }
               } else {
-                doc.setFillColor(55, 138, 221);
+                doc.setFillColor(46, 124, 246);
                 doc.circle(sx, sy, r, 'F');
               }
             };
@@ -22185,16 +22397,15 @@
               const legendItems = [
                 { type: 'ok', label: 'OK' },
                 { type: 'not_ok', label: 'Not OK' },
-                { type: 'update', label: 'Update Drawing' },
-                { type: 'pending', label: 'Pending' }
+                { type: 'update', label: 'Update Drawing' }
               ];
 
               doc.setFont(fontFam, 'normal');
               doc.setFontSize(8);
-              doc.setTextColor(80, 75, 70);
+              doc.setTextColor(80, 80, 80);
 
               legendItems.forEach((item) => {
-                drawDimStatusShapePdf(item.type, lx + 1.5, ly, 1.6);
+                drawDimStatusShapePdf(item.type, lx + 1.5, ly, 1.55);
                 doc.text(item.label, lx + 4.5, ly + 1);
                 lx += doc.getTextWidth(item.label) + 12;
               });
@@ -22235,71 +22446,84 @@
               const displayImg = d.img || null;
               const displayImgSub = d.imgSub || null;
 
-              // Viền khung tổng
-              doc.setDrawColor(220, 217, 210);
+              // Viền khung tổng chuẩn Classic Print (#C4C4C4)
+              doc.setDrawColor(196, 196, 196);
+              doc.setLineWidth(0.25);
               doc.rect(dx, dy, dimSlotW, dimSlotH, 'S');
 
-              // Vùng ẢNH CHÍNH
-              if (displayImg) {
-                addImg(displayImg, dx, dy, itemMainW, dimImgH);
-              } else {
-                doc.setFillColor(248, 245, 240);
-                doc.rect(dx, dy, itemMainW, dimImgH, 'F');
-                doc.setFont(fontFam, 'normal'); doc.setFontSize(7); doc.setTextColor(170, 165, 158);
-                doc.text('Main View', dx + itemMainW / 2, dy + dimImgH / 2, { align: 'center' });
-              }
+              // Căn giữa & cân bằng chiều cao đồng nhất cho cặp 2 ảnh trong thẻ Dimension
+              const drewBalancedPair = (itemSubW > 0 && displayImg && displayImgSub)
+                ? renderBalancedPhotoPair(displayImg, displayImgSub, dx, dy, dimSlotW, dimImgH)
+                : false;
 
-              // Vùng ẢNH PHỤ (nếu có)
-              if (itemSubW > 0) {
-                if (displayImgSub) {
-                  addImg(displayImgSub, dx + itemMainW, dy, itemSubW, dimImgH);
+              if (!drewBalancedPair) {
+                // Vùng ẢNH CHÍNH (nền trắng thuần #FFFFFF)
+                if (displayImg) {
+                  addImg(displayImg, dx, dy, itemMainW, dimImgH);
                 } else {
-                  doc.setFillColor(248, 245, 240);
-                  doc.rect(dx + itemMainW, dy, itemSubW, dimImgH, 'F');
-                  doc.setFont(fontFam, 'normal'); doc.setFontSize(6.5); doc.setTextColor(170, 165, 158);
-                  doc.text(layout === '1:1' ? 'Side View' : 'Detail', dx + itemMainW + itemSubW / 2, dy + dimImgH / 2, { align: 'center' });
+                  doc.setFont(fontFam, 'normal'); doc.setFontSize(7); doc.setTextColor(176, 176, 176);
+                  doc.text('Main View', dx + itemMainW / 2, dy + dimImgH / 2, { align: 'center' });
                 }
 
-                // Đường phân cách giữa 2 ảnh
-                doc.setDrawColor(220, 217, 210);
-                doc.line(dx + itemMainW, dy, dx + itemMainW, dy + dimImgH);
+                // Vùng ẢNH PHỤ (nếu có)
+                if (itemSubW > 0) {
+                  if (displayImgSub) {
+                    addImg(displayImgSub, dx + itemMainW, dy, itemSubW, dimImgH);
+                  } else {
+                    doc.setFont(fontFam, 'normal'); doc.setFontSize(6.5); doc.setTextColor(176, 176, 176);
+                    doc.text(layout === '1:1' ? 'Side View' : 'Detail', dx + itemMainW + itemSubW / 2, dy + dimImgH / 2, { align: 'center' });
+                  }
+
+                  // Đường phân cách giữa 2 ảnh (#E2E2E2) chỉ vẽ khi dùng khung chia cố định
+                  doc.setDrawColor(226, 226, 226);
+                  doc.line(dx + itemMainW, dy, dx + itemMainW, dy + dimImgH);
+                }
               }
 
-              // Đường kẻ ngang ngăn cách ảnh và vùng text
-              doc.setDrawColor(220, 217, 210);
+              // Đường kẻ ngang ngăn cách ảnh và vùng text (#E2E2E2)
+              doc.setDrawColor(226, 226, 226);
               doc.line(dx, dy + dimImgH, dx + dimSlotW, dy + dimImgH);
 
               // KHỐI DỮ LIỆU ĐÁY
               const fy = dy + dimImgH + 2;
-              doc.setFont(fontFam, 'bold'); doc.setFontSize(8); doc.setTextColor(50, 45, 40);
-              doc.text(d.name || 'DIMENSION', dx + 3, fy + 3, { maxWidth: dimSlotW - 12 });
+              const rawDimName = (d.name || '').trim();
+              const isPlaceholderName = !rawDimName || /^dimension\s*name$/i.test(rawDimName);
+              const dimUnitLower = (d.actualUnit || d.drawingUnit || d.unit || '').trim().toLowerCase();
+              const displayDimName = isPlaceholderName ? ((dimUnitLower === 'kg' || dimUnitLower === 'g' || dimUnitLower === 'lb') ? 'Weight' : 'Dimension') : rawDimName;
+              doc.setFont(fontFam, 'bold'); doc.setFontSize(8.2); doc.setTextColor(17, 17, 17);
+              doc.text(displayDimName, dx + 3, fy + 3, { maxWidth: dimSlotW - 12 });
 
               const effColor = resolveDimensionColor(d);
               const statusType = effColor === 'color-pending' ? 'pending' : effColor === 'color-red' ? 'not_ok' : effColor === 'color-orange' ? 'update' : 'ok';
-              drawDimStatusShapePdf(statusType, dx + dimSlotW - 5, fy + 2, 1.8);
+              drawDimStatusShapePdf(statusType, dx + dimSlotW - 5, fy + 2, 1.75);
 
-              doc.setFont(fontFam, 'normal'); doc.setFontSize(7.5); doc.setTextColor(80, 75, 70);
-              const actVal = formatDimensionMeasurement(d, 'actual');
-              const drwVal = formatDimensionMeasurement(d, 'drawing');
+              const actVal = String(formatDimensionMeasurement(d, 'actual')).replace(/\u2014/g, '-');
+              const drwVal = String(formatDimensionMeasurement(d, 'drawing')).replace(/\u2014/g, '-');
 
               const labelColX = dx + 3;
               const valColX = dx + 18;
 
-              // Dòng 1: Actual
-              doc.setFont(fontFam, 'bold');
-              doc.setTextColor(100, 95, 90);
-              doc.text('Actual:', labelColX, fy + 9.5);
-              doc.setFont(fontFam, 'normal');
-              doc.setTextColor(30, 30, 30);
-              doc.text(actVal, valColX, fy + 9.5);
+              // Dòng 1: Actual (cùng weight với Drawing) + delta khi chênh lệch
+              doc.setFont(fontFam, 'normal'); doc.setFontSize(7.6); doc.setTextColor(118, 118, 118);
+              doc.text('Actual:', labelColX, fy + 9.2);
+              doc.setFont(fontFam, 'normal'); doc.setFontSize(7.8); doc.setTextColor(17, 17, 17);
+              doc.text(actVal, valColX, fy + 9.2);
+              const aNum = parseFloat(String(d.actual || '').replace(',', '.'));
+              const dNum = parseFloat(String(d.drawing || '').replace(',', '.'));
+              if (!isNaN(aNum) && !isNaN(dNum) && Math.abs(aNum - dNum) > 0.001) {
+                const diff = aNum - dNum;
+                const diffUnit = (d.actualUnit || d.drawingUnit || d.unit || '').trim();
+                const diffStr = `(${diff > 0 ? '+' : ''}${Number(diff.toFixed(2))}${diffUnit ? ' ' + diffUnit : ''})`;
+                const actW = doc.getTextWidth(actVal);
+                doc.setFont(fontFam, 'normal'); doc.setFontSize(7.4); doc.setTextColor(185, 119, 14);
+                doc.text(diffStr, valColX + actW + 1.8, fy + 9.2);
+              }
 
-              // Dòng 2: Drawing
-              doc.setFont(fontFam, 'bold');
-              doc.setTextColor(100, 95, 90);
-              doc.text('Drawing:', labelColX, fy + 14);
-              doc.setFont(fontFam, 'normal');
-              doc.setTextColor(50, 50, 50);
-              doc.text(drwVal, valColX, fy + 14);
+              // Dòng 2: Drawing (cùng weight & màu #111111 như Actual)
+              doc.setFont(fontFam, 'normal'); doc.setFontSize(7.6); doc.setTextColor(118, 118, 118);
+              doc.text('Drawing:', labelColX, fy + 13.8);
+              doc.setFont(fontFam, 'normal'); doc.setFontSize(7.8); doc.setTextColor(17, 17, 17);
+              doc.text(drwVal, valColX, fy + 13.8);
 
               dx += dimSlotW + 4;
               if ((i + 1) % dimCols === 0) {
@@ -22311,7 +22535,7 @@
               const lastCardBottom = (validDims.length % dimCols !== 0) ? (dy + dimSlotH) : (dy - 4.5);
               y = lastCardBottom + 6.5;
             }
-            if (D.dimNotes && D.dimNotes.trim()) y = addSafeTextBlock(`${modTitle} Remarks`, D.dimNotes, y);
+            if (D.dimNotes && D.dimNotes.trim()) y = addSafeTextBlock(`${modTitle} Comments`, D.dimNotes, y);
           }
           return;
         }
@@ -22331,57 +22555,59 @@
             addHeader(modTitle);
             if (validBV.length > 0) {
               const tableW = W - M * 2;
-              doc.setFillColor(242, 242, 247);
-              doc.rect(M, y, tableW, 6.5, 'F');
-              doc.setDrawColor(215, 215, 220);
-              doc.setLineWidth(0.3);
-              doc.rect(M, y, tableW, 6.5, 'S');
-              doc.setFont(fontFam, 'bold'); doc.setFontSize(8.5); doc.setTextColor(50, 45, 40);
-              doc.text('Test Property', M + 3, y + 4.4);
-              doc.text('Result', M + 106, y + 4.4, { align: 'center' });
-              doc.text('Remark', M + 122, y + 4.4);
-              y += 6.5;
+              const colResX = M + 84;
+              const colRemX = M + 104;
+              const drawTestingTableHeader = () => {
+                doc.setDrawColor(196, 196, 196);
+                doc.setLineWidth(0.25);
+                doc.rect(M, y, tableW, 6.5, 'S');
+                doc.line(colResX, y, colResX, y + 6.5);
+                doc.line(colRemX, y, colRemX, y + 6.5);
+                doc.setDrawColor(68, 68, 68);
+                doc.setLineWidth(0.35);
+                doc.line(M, y + 6.5, M + tableW, y + 6.5);
+                doc.setFont(fontFam, 'bold'); doc.setFontSize(8.2); doc.setTextColor(17, 17, 17);
+                doc.text('Test Property', M + 3, y + 4.4);
+                doc.text('Result', (colResX + colRemX) / 2, y + 4.4, { align: 'center' });
+                doc.text('Remark', colRemX + 3, y + 4.4);
+                y += 6.5;
+              };
+              drawTestingTableHeader();
 
               validBV.forEach(row => {
                 const isPass = row.result === 'pass';
                 const isFail = row.result === 'fail';
                 const isPending = row.result === 'pending' || row.result === 'na';
-                const rColor = isPass ? [45, 90, 61] : isFail ? [139, 32, 32] : isPending ? [180, 100, 20] : [120, 115, 110];
-                const resText = isPending ? 'PENDING' : (row.result || '—').toUpperCase();
-                const testLines = doc.splitTextToSize(row.test || '', 92);
-                const remarkLines = doc.splitTextToSize(row.remark || '', 56);
+                const rColor = isPass ? [46, 125, 50] : isFail ? [192, 57, 43] : isPending ? [185, 119, 14] : [118, 118, 118];
+                const resText = isPending ? 'PENDING' : String(row.result || '-').replace(/\u2014/g, '-').toUpperCase();
+                const testLines = doc.splitTextToSize(String(row.test || '').replace(/\u2014/g, '-'), colResX - M - 6);
+                const remarkLines = doc.splitTextToSize(String(row.remark || '').replace(/\u2014/g, '-'), M + tableW - colRemX - 5);
                 const maxLines = Math.max(testLines.length, remarkLines.length, 1);
                 const rowH = maxLines * 3.8 + 3.2;
 
                 if (y + rowH > BOTTOM_LIMIT) {
                   addHeader(modTitle);
-                  doc.setFillColor(242, 242, 247);
-                  doc.rect(M, y, tableW, 6.5, 'F');
-                  doc.setDrawColor(215, 215, 220);
-                  doc.setLineWidth(0.3);
-                  doc.rect(M, y, tableW, 6.5, 'S');
-                  doc.setFont(fontFam, 'bold'); doc.setFontSize(8.5); doc.setTextColor(50, 45, 40);
-                  doc.text('Test Property', M + 3, y + 4.4);
-                  doc.text('Result', M + 106, y + 4.4, { align: 'center' });
-                  doc.text('Remark', M + 122, y + 4.4);
-                  y += 6.5;
+                  drawTestingTableHeader();
                 }
 
-                doc.setFont(fontFam, 'normal'); doc.setFontSize(8); doc.setTextColor(40, 35, 30);
-                doc.text(testLines, M + 3, y + 4.0);
+                doc.setDrawColor(196, 196, 196);
+                doc.setLineWidth(0.25);
+                doc.rect(M, y, tableW, rowH, 'S');
+                doc.line(colResX, y, colResX, y + rowH);
+                doc.line(colRemX, y, colRemX, y + rowH);
+
+                doc.setFont(fontFam, 'normal'); doc.setFontSize(8); doc.setTextColor(17, 17, 17);
+                doc.text(testLines, M + 3, y + 4.2);
 
                 doc.setFont(fontFam, 'bold'); doc.setTextColor(...rColor);
-                doc.text(resText, M + 106, y + 4.0, { align: 'center' });
+                doc.text(resText, (colResX + colRemX) / 2, y + 4.2, { align: 'center' });
 
-                doc.setFont(fontFam, 'normal'); doc.setTextColor(70, 65, 60);
-                doc.text(remarkLines, M + 122, y + 4.0);
+                doc.setFont(fontFam, 'normal'); doc.setTextColor(51, 51, 51);
+                doc.text(remarkLines, colRemX + 3, y + 4.2);
 
-                doc.setDrawColor(225, 220, 212);
-                doc.setLineWidth(0.25);
-                doc.line(M, y + rowH, M + tableW, y + rowH);
                 y += rowH;
               });
-              y += 5;
+              y += 6;
             }
 
             if (validTestingPhotos.length > 0) {
@@ -22389,16 +22615,17 @@
                 addHeader(`${modTitle} Photos`);
               } else {
                 doc.setFont(fontFam, 'bold');
-                doc.setFontSize(9.5);
-                doc.setTextColor(40, 40, 40);
-                doc.text(`${modTitle} Photos`, M, y);
+                doc.setFontSize(8.5);
+                doc.setTextColor(17, 17, 17);
+                doc.text(`${modTitle} Photos`.toUpperCase(), M, y, { charSpace: 0.12 });
                 y += 5.5;
               }
 
               const isThreeRows = validTestingPhotos.length > 4;
               const testingCardH = isThreeRows ? 41 : (validTestingPhotos.length > 2 ? 48 : 55);
-              const testingGapY = isThreeRows ? 3.5 : 5.5;
-              renderPhotoGrid(validTestingPhotos, `${modTitle} Photos`, testingCardH, testingGapY);
+              const testingGapY = isThreeRows ? 4.5 : 6.0;
+              renderPhotoGrid(validTestingPhotos, `${modTitle} Photos`, testingCardH, testingGapY, { framelessTesting: true, bvRows: validBV });
+              y += 3.5;
             }
             if (D.testingNotes && D.testingNotes.trim()) y = addSafeTextBlock(`${modTitle} Comments`, D.testingNotes, y);
           }
@@ -22410,9 +22637,10 @@
           const checklistGroups = (D.checklist && Array.isArray(D.checklist)) ? D.checklist : [];
           const hasChecklistData = checklistGroups.some(g => g && g.items && g.items.length > 0);
 
+          let clYes = 0, clNo = 0, clNa = 0, clBlank = 0;
           if (hasChecklistData) {
             addHeader(modTitle);
-            y = 28;
+            y = 29;
 
             const colGroupW = 42;
             const colItemW = 104;
@@ -22427,7 +22655,7 @@
             });
 
             const headerH = 6.2;
-            const safeBottomY = 281;
+            const safeBottomY = 274;
             const maxAvailableH = safeBottomY - y - headerH;
 
             const canFitSinglePage = totalRows <= 35;
@@ -22451,10 +22679,8 @@
             }
 
             const drawChecklistTableHeader = (curY) => {
-              doc.setFillColor(242, 242, 247);
-              doc.rect(M, curY, totalW, headerH, 'F');
-              doc.setDrawColor(200, 200, 205);
-              doc.setLineWidth(0.3);
+              doc.setDrawColor(196, 196, 196);
+              doc.setLineWidth(0.25);
               doc.rect(M, curY, totalW, headerH, 'S');
 
               doc.line(M + colGroupW, curY, M + colGroupW, curY + headerH);
@@ -22462,9 +22688,13 @@
               doc.line(M + colGroupW + colItemW + colYesW, curY, M + colGroupW + colItemW + colYesW, curY + headerH);
               doc.line(M + colGroupW + colItemW + colYesW + colNoW, curY, M + colGroupW + colItemW + colYesW + colNoW, curY + headerH);
 
+              doc.setDrawColor(68, 68, 68);
+              doc.setLineWidth(0.35);
+              doc.line(M, curY + headerH, M + totalW, curY + headerH);
+
               doc.setFont(fontFam, 'bold');
-              doc.setFontSize(7.8);
-              doc.setTextColor(50, 50, 55);
+              doc.setFontSize(8.0);
+              doc.setTextColor(17, 17, 17);
               doc.text('Category', M + 2.5, curY + 4.2);
               doc.text('Inspection Criteria', M + colGroupW + 2.5, curY + 4.2);
               doc.text('Yes', M + colGroupW + colItemW + colYesW / 2, curY + 4.2, { align: 'center' });
@@ -22477,25 +22707,32 @@
 
             checklistGroups.forEach((g, gIdx) => {
               const groupTitle = `${gIdx + 1}. ${g.title || ''}`;
-              const items = (g.items && g.items.length > 0) ? g.items : [{ text: '—', status: null }];
+              const realItems = (g.items && g.items.length > 0) ? g.items : [];
+              realItems.forEach(it => {
+                if (it && it.status === 'yes') clYes++;
+                else if (it && it.status === 'no') clNo++;
+                else if (it && it.status === 'na') clNa++;
+                else clBlank++;
+              });
+              const items = realItems.length > 0 ? realItems : [{ text: '-', status: null }];
               const groupTotalRows = items.length;
               const groupTotalH = groupTotalRows * rowH;
 
               if (!canFitSinglePage && y + rowH > BOTTOM_LIMIT) {
                 addHeader(modTitle);
-                y = 28;
+                y = 29;
                 y = drawChecklistTableHeader(y);
               }
 
               const groupStartY = y;
 
-              doc.setDrawColor(215, 215, 220);
+              doc.setDrawColor(196, 196, 196);
               doc.setLineWidth(0.25);
               doc.rect(M, groupStartY, colGroupW, groupTotalH, 'S');
 
               doc.setFont(fontFam, 'bold');
               doc.setFontSize(groupFontSize);
-              doc.setTextColor(25, 25, 25);
+              doc.setTextColor(17, 17, 17);
               const groupLines = doc.splitTextToSize(groupTitle, colGroupW - 5);
               const lineSpacing = 3.3;
               const groupTextH = (groupLines.length - 1) * lineSpacing;
@@ -22504,7 +22741,7 @@
 
               items.forEach(item => {
                 const rowY = y;
-                doc.setDrawColor(215, 215, 220);
+                doc.setDrawColor(196, 196, 196);
                 doc.setLineWidth(0.25);
 
                 doc.rect(M + colGroupW, rowY, colItemW, rowH, 'S');
@@ -22514,8 +22751,8 @@
 
                 doc.setFont(fontFam, 'normal');
                 doc.setFontSize(fontSize);
-                doc.setTextColor(35, 35, 35);
-                const itemText = item.text || '—';
+                doc.setTextColor(34, 34, 34);
+                const itemText = String(item.text || '-').replace(/\u2014/g, '-');
                 const itemLines = doc.splitTextToSize(itemText, colItemW - 5);
                 const itemTextH = (itemLines.length - 1) * 3.0;
                 const itemTextY = rowY + (rowH - itemTextH) / 2 + 0.8;
@@ -22526,12 +22763,12 @@
                 const symbolCenterY = rowY + rowH / 2;
 
                 if (item.status === 'yes') {
-                  doc.setDrawColor(34, 138, 61);
+                  doc.setDrawColor(46, 125, 50);
                   doc.setLineWidth(0.45);
                   doc.line(yesCenterX - 1.4, symbolCenterY - 0.2, yesCenterX - 0.4, symbolCenterY + 0.9);
                   doc.line(yesCenterX - 0.4, symbolCenterY + 0.9, yesCenterX + 1.5, symbolCenterY - 1.1);
                 } else if (item.status === 'no') {
-                  doc.setDrawColor(201, 42, 42);
+                  doc.setDrawColor(192, 57, 43);
                   doc.setLineWidth(0.45);
                   doc.line(noCenterX - 1.1, symbolCenterY - 1.1, noCenterX + 1.1, symbolCenterY + 1.1);
                   doc.line(noCenterX + 1.1, symbolCenterY - 1.1, noCenterX - 1.1, symbolCenterY + 1.1);
@@ -22547,7 +22784,13 @@
               });
             });
 
-            y += 6;
+            y += 5;
+            const clSummaryParts = [`${clYes} Yes`, `${clNo} No`];
+            if (clNa > 0) clSummaryParts.push(`${clNa} N/A`);
+            if (clBlank > 0) clSummaryParts.push(`${clBlank} Blank`);
+            doc.setFont(fontFam, 'normal'); doc.setFontSize(8); doc.setTextColor(118, 118, 118);
+            doc.text(`Summary: ${clSummaryParts.join(' · ')}`, W - M, y, { align: 'right' });
+            y += 5;
           }
 
           const validChecklistPhotos = (D.checklistPhotos || []).filter(p => p && (p.img || p.imgSub || (p.caption && p.caption.trim())));
@@ -22556,7 +22799,7 @@
             if (y + 50 > BOTTOM_LIMIT) {
               addHeader(`${modTitle} Photos`);
             }
-            renderPhotoSection(`${modTitle} Photos`, D.checklistPhotos, D.checklistNotes, `${modTitle} Remarks`);
+            renderPhotoSection(`${modTitle} Photos`, D.checklistPhotos, D.checklistNotes, `${modTitle} Comments`);
           }
           return;
         }
@@ -22608,13 +22851,12 @@
               } else {
                 addHeader(modTitle);
                 // Thẻ thông tin dự phòng nếu không đọc được
-                doc.setFillColor(248, 246, 242);
-                doc.setDrawColor(220, 215, 210);
+                doc.setDrawColor(196, 196, 196);
                 doc.setLineWidth(0.25);
-                doc.rect(M, y, W - M * 2, 14, 'FD');
+                doc.rect(M, y, W - M * 2, 14, 'S');
                 doc.setFont(fontFam, 'bold');
                 doc.setFontSize(8.5);
-                doc.setTextColor(30, 30, 30);
+                doc.setTextColor(17, 17, 17);
                 doc.text(attName, M + 4, y + 6);
                 y += 18;
               }
@@ -22624,7 +22866,7 @@
               if (y + 30 > BOTTOM_LIMIT) {
                 addHeader(`${modTitle} Remarks`);
               }
-              y = addSafeTextBlock(`${modTitle} Remarks`, docNotesText, y);
+              y = addSafeTextBlock(`${modTitle} Comments`, docNotesText, y);
             }
           }
           return;
@@ -22636,7 +22878,7 @@
         const photosData = D[photoKey] || [];
         const notesData = notesKey ? D[notesKey] : null;
 
-        renderPhotoSection(modTitle, photosData, notesData, `${modTitle} Notes`, (isRecap && photoKey === 'watchoutPhotos') ? { actionChips: true } : null);
+        renderPhotoSection(modTitle, photosData, notesData, `${modTitle} Comments`, (isRecap && photoKey === 'watchoutPhotos') ? { actionChips: true } : null);
       });
 
       // Đánh số trang & Footer — ATTACH-MERGE: bare merged attachment pages
@@ -22645,17 +22887,22 @@
       const reportName = getReportTitle(D);
       for (let p = 1; p <= totalPages; p++) {
         if (bareAttachPages.has(p)) continue;
+        const reviewerSuffix = (D && D.reviewer && D.reviewer.trim()) ? ` - Reviewer: ${D.reviewer.trim()}` : '';
+        const footerLeftText = `${reportName}${reviewerSuffix}`.replace(/\u2014/g, '-');
         doc.setPage(p);
-        doc.setFillColor(...themeRgb);
-        doc.rect(0, 285, W, 12, 'F');
-        if (!isDarkTheme) {
-          doc.setDrawColor(215, 220, 225);
-          doc.setLineWidth(0.3);
-          doc.line(0, 285, W, 285);
+        if (isDarkTheme) {
+          doc.setFillColor(...themeRgb);
+          doc.rect(0, 285, W, 12, 'F');
+          doc.setTextColor(...headerFooterTextRgb); setPdfTextOpacity(0.75);
+        } else {
+          doc.setDrawColor(226, 226, 226);
+          doc.setLineWidth(0.25);
+          doc.line(M, 285, W - M, 285);
+          doc.setTextColor(118, 118, 118);
         }
-        doc.setTextColor(...headerFooterTextRgb); setPdfTextOpacity(0.7); doc.setFontSize(7); doc.setFont(fontFam, 'normal');
-        doc.text(`${reportName} — SOFACOMPANY`, M, 292); doc.text(`Page ${p} of ${totalPages}`, W - M, 292, { align: 'right' });
-        setPdfTextOpacity(1);
+        doc.setFontSize(7.2); doc.setFont(fontFam, 'normal');
+        doc.text(footerLeftText, M, 291); doc.text(`Page ${p} of ${totalPages}`, W - M, 291, { align: 'right' });
+        if (isDarkTheme) setPdfTextOpacity(1);
       }
 
       const safeFileName = getReportFileBaseName(D);
@@ -22664,7 +22911,7 @@
       fsSavePdfBlob(blob, safeFileName);
       showToast('✓ PDF download complete!');
       if (pdfFailedImages.length) {
-        showToast(`⚠️ ${pdfFailedImages.length} photo(s) could not be inserted into the PDF — please check the exported file`, 6000);
+        showToast(`⚠️ ${pdfFailedImages.length} photo(s) could not be inserted into the PDF - please check the exported file`, 6000);
       }
       if (typeof window !== 'undefined' && window._lastGeneratedDoc) {
         delete window._lastGeneratedDoc;
@@ -24229,7 +24476,7 @@
     initI18n();
     bootAuth();
   </script>
-  <div id="appVersionMark" aria-hidden="true" style="position:fixed;right:10px;bottom:calc(8px + env(safe-area-inset-bottom, 0px));z-index:900;pointer-events:none;font-family:var(--font-body,-apple-system,sans-serif);font-size:10px;font-weight:600;letter-spacing:.05em;color:rgba(95,105,100,.85);background:rgba(255,255,255,.85);border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:2px 7px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);">[V4.13.20]</div>
+  <div id="appVersionMark" aria-hidden="true" style="position:fixed;right:10px;bottom:calc(8px + env(safe-area-inset-bottom, 0px));z-index:900;pointer-events:none;font-family:var(--font-body,-apple-system,sans-serif);font-size:10px;font-weight:600;letter-spacing:.05em;color:rgba(95,105,100,.85);background:rgba(255,255,255,.85);border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:2px 7px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);">[V5.0.0]</div>
 </body>
 
 </html>

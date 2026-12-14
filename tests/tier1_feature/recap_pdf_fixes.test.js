@@ -72,7 +72,7 @@ const badgeRegion = extract(
 describe('TC-PDF2: PDF summary strip is skipped for Recap, module-aware otherwise', () => {
   it('TC-PDF2.1: the whole strip (metrics, badges, draw, y-advance) is wrapped in if (!isRecap)', () => {
     const guardOpen = indexHtml.indexOf('if (!isRecap) {\n      const qm = getReportQuickMetrics(D);');
-    const stripTitle = indexHtml.indexOf('doc.text("QUALITY SUMMARY", M + 3, y + 3.8);');
+    const stripTitle = indexHtml.indexOf('doc.text("QUALITY SUMMARY", M + 3, y + 5.2);');
     const guardClose = indexHtml.indexOf("y += sumBoxH + 8.5;\n      } // end if (!isRecap) — QUALITY SUMMARY strip");
     assert.ok(guardOpen !== -1, 'strip must open with the !isRecap guard');
     assert.ok(stripTitle !== -1, 'strip title draw still present for non-Recap');
