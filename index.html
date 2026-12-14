@@ -9161,7 +9161,7 @@
       });
     }
 
-    const APP_VERSION = 'v5.0.0';
+    const APP_VERSION = 'v5.0.1';
 
     // ── SAO LƯU TOÀN BỘ CƠ SỞ DỮ LIỆU (BACKUP ALL) ──
     async function backupDatabase() {
@@ -21349,7 +21349,7 @@
             const w2 = pairH * r2;
             const totalW = w1 + pairGap + w2;
             const startX = (opts && opts.alignLeft) ? (bx + pad) : (bx + (bw - totalW) / 2);
-            const startY = (opts && opts.alignBottom) ? (by + bh - pad - pairH) : (by + (bh - pairH) / 2);
+            const startY = (opts && opts.alignTop) ? (by + pad) : ((opts && opts.alignBottom) ? (by + bh - pad - pairH) : (by + (bh - pairH) / 2));
             addImg(src1, startX, startY, w1, pairH, opts);
             addImg(src2, startX + w1 + pairGap, startY, w2, pairH, opts);
             return { x: startX, y: startY, w: totalW, h: pairH };
@@ -21373,7 +21373,10 @@
         // căn mép trên/dưới của v4.13.5.
         const imgOpts = { alignLeft: true };
         if (_activeClassicCard) imgOpts.alignLeft = false;
-        if (_activeFrameless) imgOpts.alignBottom = true;
+        if (_activeFrameless) {
+          if (opts && opts.topAlign) imgOpts.alignTop = true;
+          else imgOpts.alignBottom = true;
+        }
         if (opts && opts.topAlign) imgOpts.alignTop = true;
         else if (opts && opts.bottomAlign) imgOpts.alignBottom = true;
         const layout = p.photoLayout || (p.imgSub ? '3:1' : 'single');
@@ -21389,7 +21392,8 @@
 
         if (itemSubW > 0) {
           if ((_activeClassicCard || _activeFrameless) && p.img && p.imgSub) {
-            const pb = renderBalancedPhotoPair(p.img, p.imgSub, px, py, gw, cardH, _activeFrameless ? { frameless: true, alignLeft: true, alignBottom: true } : imgOpts);
+            const pairTop = !!(opts && opts.topAlign);
+            const pb = renderBalancedPhotoPair(p.img, p.imgSub, px, py, gw, cardH, _activeFrameless ? { frameless: true, alignLeft: true, alignTop: pairTop, alignBottom: !pairTop } : imgOpts);
             if (pb) {
               _lastCardBounds = pb;
               return cardH;
@@ -21552,6 +21556,27 @@
           return h;
         };
 
+        const naturalCardH = (p, targetW, maxH) => {
+          if (!p || !p.img) return maxH;
+          const layout = p.photoLayout || (p.imgSub ? '3:1' : 'single');
+          const s1 = (pdfImageMap && pdfImageMap.get(p.img)) || p.img;
+          const s2 = p.imgSub ? ((pdfImageMap && pdfImageMap.get(p.imgSub)) || p.imgSub) : null;
+          try {
+            const p1 = doc.getImageProperties(s1);
+            if (!p1 || !p1.width || !p1.height) return maxH;
+            const r1 = p1.width / p1.height;
+            if (s2 && (layout === '1:1' || layout === '3:1')) {
+              const p2 = doc.getImageProperties(s2);
+              if (p2 && p2.width && p2.height) {
+                const r2 = p2.width / p2.height;
+                return Math.min(maxH, (targetW - 1.5) / (r1 + r2));
+              }
+            }
+            return Math.min(maxH, targetW / r1);
+          } catch (e) { }
+          return maxH;
+        };
+
         const padX = classicCard ? 2.8 : 0;
         let _curCapRaw = '';
 
@@ -21612,6 +21637,12 @@
           }
         };
 
+        const hasComment = (q) => !!(q && q.caption && q.caption.trim());
+        const nonFullPhotos = photos.filter(q => !(q && (q.fullWidth || q.photoSize === 'full')));
+        const commentedCount = nonFullPhotos.filter(hasComment).length;
+        const hasLongComment = nonFullPhotos.some(q => hasComment(q) && q.caption.trim().length > 65);
+        const useEditorialSection = !framelessTesting && nonFullPhotos.length > 0 && (commentedCount * 2 >= nonFullPhotos.length || hasLongComment);
+        let issueIdx = 0;
         let i = 0;
         while (i < photos.length) {
           const p0 = photos[i];
@@ -21663,6 +21694,63 @@
 
             y += rowTotalH;
             i++;
+          } else if (useEditorialSection) {
+            // ══════════════ NHÁNH 1.5: OPTION A EDITORIAL ISSUE ROW (1 SECTION = 1 BỐ CỤC) ══════════════
+            const issuePhotoW = 108;
+            const issueGutter = 7;
+            const issueTextX = M + issuePhotoW + issueGutter;
+            const issueTextW = fullW - issuePhotoW - issueGutter;
+            const maxIssueH = 49;
+            const natIssueH = naturalCardH(p0, issuePhotoW, maxIssueH);
+            const issuePhotoH = Math.max(24, Math.min(maxIssueH, natIssueH));
+
+            issueIdx++;
+            const numLabel = String(issueIdx).padStart(2, '0');
+            const rawCap = (p0 && p0.caption) ? p0.caption.trim().replace(/\u2014/g, '-') : '';
+            doc.setFont(fontFam, 'normal');
+            doc.setFontSize(8.8);
+            const capLines = rawCap ? doc.splitTextToSize(rawCap, issueTextW) : [];
+            const act0 = actOf(p0);
+            const textBlockH = 8.6 + capLines.length * 4.2 + (act0 ? 8.5 : 0);
+            const rowBodyH = Math.max(issuePhotoH, textBlockH);
+            const padBottom = 4.0;
+            const hasMore = i + 1 < photos.length;
+            const nextGap = hasMore ? 4.4 : 2.0;
+
+            if (y + rowBodyH + padBottom > BOTTOM_LIMIT) {
+              addHeader(headerTitle);
+            }
+
+            const py = y;
+            _activeClassicCard = false;
+            _activeFrameless = true;
+            renderCard(p0, M, py, issuePhotoW, issuePhotoH, { topAlign: true });
+            _activeFrameless = false;
+
+            doc.setFont(fontFam, 'bold');
+            doc.setFontSize(8.0);
+            doc.setTextColor(120, 120, 120);
+            doc.text(numLabel, issueTextX, py + 3.4, { charSpace: 0.2 });
+
+            if (capLines.length > 0) {
+              doc.setFont(fontFam, 'normal');
+              doc.setFontSize(8.8);
+              doc.setTextColor(24, 24, 24);
+              for (let li = 0; li < capLines.length; li++) {
+                doc.text(capLines[li], issueTextX, py + 8.6 + li * 4.2);
+              }
+            }
+            if (act0) {
+              drawActionChip(issueTextX, py + 8.6 + capLines.length * 4.2 + 0.6, actionChipMeta(act0));
+            }
+            if (hasMore) {
+              doc.setDrawColor(226, 226, 226);
+              doc.setLineWidth(0.22);
+              doc.line(M, py + rowBodyH + padBottom, M + fullW, py + rowBodyH + padBottom);
+            }
+
+            y += rowBodyH + padBottom + nextGap;
+            i++;
           } else {
             // ══════════════ NHÁNH 2: GRID_COLS THẺ MỘT HÀNG (v4.13.11) ══════════════
             const rowPhotos = [];
@@ -21673,9 +21761,21 @@
             }
 
             const allSingleInRow = rowPhotos.every(q => q && !q.imgSub && (q.photoLayout || 'single') === 'single');
-            const rowMaxCardH = framelessTesting
-              ? (allSingleInRow ? 51 : 40.5)
-              : (customCardH ? customCardH : Math.min(framelessGrid && !packThreeRows ? 56 : 999, Math.max(42, ...rowPhotos.map(q => estimateCardH(q, false)))));
+            const testingFreshRow = framelessTesting && (y <= 34);
+            const framelessCeil = photos.length <= 2 ? 58 : (photos.length <= 4 ? 64 : (photos.length <= 6 ? 58 : 48));
+            let rowMaxCardH = framelessTesting
+              ? (testingFreshRow ? (allSingleInRow ? 56 : 50) : (allSingleInRow ? 51 : 40.5))
+              : (customCardH ? customCardH : (framelessGrid && !showActions ? framelessCeil : Math.max(42, ...rowPhotos.map(q => estimateCardH(q, false)))));
+            if (framelessGrid && !showActions && !customCardH) {
+              const natHeights = rowPhotos.map(q => naturalCardH(q, gw, rowMaxCardH)).filter(h => h > 10);
+              if (natHeights.length > 0) {
+                const maxNat = Math.max(...natHeights);
+                const minNat = Math.min(...natHeights);
+                const eqFloor = Math.max(30, rowMaxCardH * 0.65);
+                const targetH = Math.min(maxNat, Math.max(eqFloor, minNat));
+                if (targetH < rowMaxCardH) rowMaxCardH = targetH;
+              }
+            }
             const textW = gw - padX * 2;
             doc.setFont(fontFam, 'normal');
             doc.setFontSize(framelessTesting ? 7.6 : 8.5);
@@ -21697,6 +21797,11 @@
 
             if (y + effectiveRowH > BOTTOM_LIMIT) {
               addHeader(headerTitle);
+              if (framelessTesting) {
+                rowMaxCardH = allSingleInRow ? 56 : 50;
+                const freshNatH = Math.max(...rowPhotos.map(q => naturalCardH(q, gw, rowMaxCardH)));
+                if (freshNatH > 10 && freshNatH < rowMaxCardH) rowMaxCardH = freshNatH;
+              }
             }
 
             const py = y;
@@ -21742,6 +21847,7 @@
         }
 
         if (notesText && notesText.trim()) {
+          if (validPhotos.length > 0) y += 4.5;
           y = addSafeTextBlock(notesTitle || (sectionTitle + ' Comments'), notesText, y);
         }
       };
@@ -24476,7 +24582,7 @@
     initI18n();
     bootAuth();
   </script>
-  <div id="appVersionMark" aria-hidden="true" style="position:fixed;right:10px;bottom:calc(8px + env(safe-area-inset-bottom, 0px));z-index:900;pointer-events:none;font-family:var(--font-body,-apple-system,sans-serif);font-size:10px;font-weight:600;letter-spacing:.05em;color:rgba(95,105,100,.85);background:rgba(255,255,255,.85);border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:2px 7px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);">[V5.0.0]</div>
+  <div id="appVersionMark" aria-hidden="true" style="position:fixed;right:10px;bottom:calc(8px + env(safe-area-inset-bottom, 0px));z-index:900;pointer-events:none;font-family:var(--font-body,-apple-system,sans-serif);font-size:10px;font-weight:600;letter-spacing:.05em;color:rgba(95,105,100,.85);background:rgba(255,255,255,.85);border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:2px 7px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);">[V5.0.1]</div>
 </body>
 
 </html>
