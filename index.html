@@ -65,7 +65,7 @@
       --faint: #A59F97;
       --line: rgba(0, 0, 0, 0.065);
       --line-strong: rgba(0, 0, 0, 0.14);
-      --hairline-ring: rgba(0, 0, 0, 0.065);
+      --hairline-ring: rgba(0, 0, 0, 0.09);
 
       /* Dynamic Module Theme Token (Default: Pre-Production Pine Green) */
       --module-theme: #0A7E5C;
@@ -1070,7 +1070,7 @@
     .report-card {
       position: relative;
       background: var(--card);
-      border-radius: 14px;
+      border-radius: var(--r, 16px);
       box-shadow: var(--ring-card);
       padding: 14px 18px;
       margin-bottom: 0;
@@ -3082,6 +3082,21 @@
       background: #ffffff;
     }
 
+    .dim-sub-hint {
+      position: absolute;
+      top: 4px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--faint);
+      pointer-events: none;
+      z-index: 2;
+    }
+
     .dim-main-photo img,
     .dim-sub-photo img {
       width: 100%;
@@ -3125,14 +3140,34 @@
       color: var(--muted);
     }
 
-    .dim-row input {
-      width: 70px;
-      border: 1px solid var(--border);
+    .dim-row input,
+    .dim-row select {
+      border: 1px solid var(--line-strong);
       border-radius: var(--rs, 6px);
       padding: 3px 6px;
       font-size: 11px;
-      text-align: right;
       background: #fff;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .dim-row input {
+      width: 70px;
+      text-align: right;
+    }
+
+    .dim-row select {
+      min-width: 105px;
+      padding: 3px 8px;
+      font-family: var(--font-body);
+      cursor: pointer;
+    }
+
+    .dim-row input:focus,
+    .dim-row select:focus {
+      border-color: var(--module-theme);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--module-theme) 14%, transparent);
     }
 
     .dim-measure-group {
@@ -3204,9 +3239,10 @@
 
     .legend-row {
       display: flex;
-      gap: 14px;
-      padding: 6px 12px;
-      font-size: 10px;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 12px;
+      font-size: 10.5px;
       border-top: 1px solid var(--border-light);
       align-items: center;
     }
@@ -3215,6 +3251,43 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      padding: 4px 10px;
+      border-radius: var(--r-pill, 9999px);
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .legend-item:hover {
+      border-color: var(--line-strong);
+      background: rgba(0, 0, 0, 0.025);
+      color: var(--ink);
+    }
+
+    .legend-item.active {
+      background: var(--invert-bg);
+      color: var(--invert-fg);
+      border-color: var(--invert-bg);
+      font-weight: 600;
+    }
+
+    .legend-item .legend-count {
+      font-variant-numeric: tabular-nums;
+      opacity: 0.75;
+      font-weight: 600;
+    }
+
+    .dim-filter-empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 28px 16px;
+      border: 1px dashed var(--line-strong);
+      border-radius: var(--rs, 10px);
+      color: var(--muted);
+      font-size: 12px;
     }
 
     .dim-head-btn {
@@ -3543,6 +3616,19 @@
       font-weight: 600;
       line-height: 1.2;
       transition: all 0.15s ease;
+    }
+
+    .summary-badge.summary-badge-link {
+      cursor: pointer;
+    }
+
+    .summary-badge.summary-badge-link:hover {
+      filter: brightness(0.96);
+      transform: translateY(-0.5px);
+    }
+
+    .summary-badge.summary-badge-link:active {
+      transform: scale(0.97);
     }
 
     .summary-badge.badge-danger {
@@ -4073,17 +4159,17 @@
     /* SAVE BAR (ELEVENLABS FLOATING PILL DOCK) */
     .save-bar {
       position: fixed;
-      bottom: max(16px, env(safe-area-inset-bottom));
+      bottom: max(10px, env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%);
       width: calc(100% - 24px);
       max-width: 460px;
-      background: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.86);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border: 1px solid var(--line);
       border-radius: var(--r-pill, 9999px);
-      padding: 6px 8px;
+      padding: 4px 6px;
       z-index: 55;
       display: flex;
       align-items: center;
@@ -7291,6 +7377,7 @@
       scrollbar-width: none;
       -webkit-overflow-scrolling: touch;
       scroll-snap-type: x proximity;
+      scroll-padding-inline: 16px;
     }
 
     .tabs-scroll::-webkit-scrollbar {
@@ -7298,7 +7385,7 @@
     }
 
     .tabs {
-      padding-right: 4px !important;
+      padding-right: 28px !important;
     }
 
     .add-module-tab-btn {
@@ -7618,7 +7705,7 @@
           <button type="button" class="new-btn sub-action-btn compact" onclick="diskReconnectFolder()">CONNECT</button>
         </div>
         <!-- Action Buttons (2 buttons on 1 row) -->
-        <div class="workspace-actions-row" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; align-items:stretch;">
+        <div class="workspace-actions-row" style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; align-items:center; min-height:34px;">
           <button class="new-btn primary-cta compact" id="btnNewReport" onclick="newReport()">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
             <span>NEW REPORT</span>
@@ -7628,6 +7715,10 @@
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 14 12 17 15 14"></polyline><line x1="12" y1="10" x2="12" y2="17"></line></svg>
             <span>Open</span>
           </button>
+          <div id="selectModeHint" style="display:none; align-items:center; gap:8px; height:34px; font-size:12px; font-weight:500; color:var(--muted);">
+            <span style="width:6px; height:6px; border-radius:50%; background:var(--module-theme); display:inline-block;"></span>
+            <span>Tap or drag cards to select</span>
+          </div>
         </div>
         <div id="localReportLimitText" style="font-size:11px; color:var(--ink-soft); text-align:right; margin:-6px 2px 10px;"></div>
         <input type="file" id="importInput" accept=".json" style="display:none" onchange="importReport(event)">
@@ -7811,23 +7902,23 @@
         </div>
 
 
-        <div class="legend-row">
-          <div class="legend-item"><span class="dim-status-icon shape-ok"><span
-                class="color-dot color-green"></span></span><span>OK</span></div>
-          <div class="legend-item"><span class="dim-status-icon shape-not-ok"><svg width="12" height="12"
+        <div class="legend-row" id="dimLegendRow">
+          <div class="legend-item" role="button" tabindex="0" data-dim-filter="ok" onclick="setDimStatusFilter('ok')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setDimStatusFilter('ok');}"><span class="dim-status-icon shape-ok"><span
+                class="color-dot color-green"></span></span><span>OK</span><span class="legend-count" data-dim-count="ok"></span></div>
+          <div class="legend-item" role="button" tabindex="0" data-dim-filter="not_ok" onclick="setDimStatusFilter('not_ok')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setDimStatusFilter('not_ok');}"><span class="dim-status-icon shape-not-ok"><svg width="12" height="12"
                 viewBox="0 0 24 24" fill="none" stroke="#e24b4b" stroke-width="3.5" stroke-linecap="round">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
                 <line x1="6" y1="6" x2="18" y2="18"></line>
-              </svg></span><span>Not OK</span></div>
-          <div class="legend-item"><span class="dim-status-icon shape-pending"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2.5"><circle cx="12" cy="12" r="8"/></svg></span><span>Pending</span></div>
-        <div class="legend-item"><span class="dim-status-icon shape-update"><svg width="13" height="13"
+              </svg></span><span>Not OK</span><span class="legend-count" data-dim-count="not_ok"></span></div>
+          <div class="legend-item" role="button" tabindex="0" data-dim-filter="pending" onclick="setDimStatusFilter('pending')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setDimStatusFilter('pending');}"><span class="dim-status-icon shape-pending"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2.5"><circle cx="12" cy="12" r="8"/></svg></span><span>Pending</span><span class="legend-count" data-dim-count="pending"></span></div>
+          <div class="legend-item" role="button" tabindex="0" data-dim-filter="update" onclick="setDimStatusFilter('update')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setDimStatusFilter('update');}"><span class="dim-status-icon shape-update"><svg width="13" height="13"
                 viewBox="0 0 24 24" fill="none" stroke="#e89020" stroke-width="2.6" stroke-linecap="round"
                 stroke-linejoin="round">
                 <path d="M21 2v6h-6"></path>
                 <path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path>
                 <path d="M3 22v-6h6"></path>
                 <path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path>
-              </svg></span><span>Update Drawing</span></div>
+              </svg></span><span>Update Drawing</span><span class="legend-count" data-dim-count="update"></span></div>
         </div>
 
         <div class="dim-batch-bar" id="dimBatchBar">
@@ -9161,7 +9252,7 @@
       });
     }
 
-    const APP_VERSION = 'v5.0.1';
+    const APP_VERSION = 'v5.0.2';
 
     // ── SAO LƯU TOÀN BỘ CƠ SỞ DỮ LIỆU (BACKUP ALL) ──
     async function backupDatabase() {
@@ -12717,6 +12808,7 @@
       const btnNew = document.getElementById('btnNewReport');
       const btnImp = document.getElementById('btnImport');
       const btnPasteJson = document.getElementById('btnPasteJson');
+      const selectHint = document.getElementById('selectModeHint');
 
       selectedReportIds.clear();
 
@@ -12726,12 +12818,14 @@
         btnNew.style.display = 'none';
         btnImp.style.display = 'none';
         if (btnPasteJson) btnPasteJson.style.display = 'none';
+        if (selectHint) selectHint.style.display = 'flex';
       } else {
         btn.textContent = 'SELECT';
         batchBar.style.display = 'none';
         btnNew.style.display = '';
         btnImp.style.display = '';
         if (btnPasteJson) btnPasteJson.style.display = '';
+        if (selectHint) selectHint.style.display = 'none';
       }
       updateBatchUI();
       renderHome();
@@ -14564,6 +14658,7 @@
 
     function toggleWorkspaceMenu(e) {
       if (e) e.stopPropagation();
+      if (typeof closeAccountMenu === 'function') closeAccountMenu();
       const menu = document.getElementById('workspaceDropdownMenu');
       if (menu) {
         menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
@@ -14613,13 +14708,16 @@
         if (limitEl) {
           const total = reports.length;
           if (diskActive) {
+            limitEl.style.display = '';
             limitEl.textContent = L(`${total} trên đĩa`, `${total} on disk`);
             limitEl.style.color = 'var(--ink-soft)';
           } else if (cloudSyncAllowed()) {
             // Admin has no local cap: plain count, no fraction, no warning.
-            limitEl.textContent = L(`${total} trên máy này`, `${total} on this device`);
-            limitEl.style.color = 'var(--ink-soft)';
+            // Hide the cross-module counter in Level 2 list view so it does not clash with module tab counts.
+            limitEl.textContent = '';
+            limitEl.style.display = 'none';
           } else {
+            limitEl.style.display = '';
             const over = total >= MAX_LOCAL_REPORTS;
             limitEl.textContent = L(`${total}/${MAX_LOCAL_REPORTS} trên máy này`, `${total}/${MAX_LOCAL_REPORTS} on this device`) + (over ? ' — limit reached, back up and delete some' : '');
             limitEl.style.color = over ? 'var(--warn)' : 'var(--ink-soft)';
@@ -16422,10 +16520,39 @@
     }
 
     // ═══════════════ DYNAMIC DIMENSIONS (FLEXIBLE PHOTO LAYOUTS) ═══════════════
+    let dimStatusFilter = 'all';
+    function setDimStatusFilter(filterKey) {
+      dimStatusFilter = (dimStatusFilter === filterKey) ? 'all' : (filterKey || 'all');
+      buildDimGrid();
+    }
+
     function buildDimGrid() {
       const grid = document.getElementById('dimGrid'); if (!grid) return; grid.innerHTML = '';
 
-      (D.dimensions || []).forEach((d, i) => {
+      const dims = D.dimensions || [];
+      const dimCounts = { ok: 0, not_ok: 0, pending: 0, update: 0 };
+      const dimFilterKey = (dim) => {
+        const c = resolveDimensionColor(dim);
+        if (c === 'color-red') return 'not_ok';
+        if (c === 'color-orange') return 'update';
+        if (c === 'color-pending') return 'pending';
+        return 'ok';
+      };
+      dims.forEach(d => { dimCounts[dimFilterKey(d)]++; });
+      const legendRow = document.getElementById('dimLegendRow');
+      if (legendRow) {
+        legendRow.querySelectorAll('.legend-item[data-dim-filter]').forEach(el => {
+          const fk = el.getAttribute('data-dim-filter');
+          el.classList.toggle('active', dimStatusFilter === fk);
+          const countEl = el.querySelector('.legend-count');
+          if (countEl) countEl.textContent = `(${dimCounts[fk] || 0})`;
+        });
+      }
+
+      let renderedCount = 0;
+      dims.forEach((d, i) => {
+        if (dimStatusFilter !== 'all' && dimFilterKey(d) !== dimStatusFilter) return;
+        renderedCount++;
         const div = document.createElement('div');
         div.className = 'dim-slot';
         div.dataset.dimIndex = String(i);
@@ -16500,6 +16627,7 @@
           <!-- ẢNH PHỤ CHI TIẾT (ẨN KHI Ở CHẾ ĐỘ SINGLE) -->
           ${layout !== 'single' ? `
           <div class="dim-sub-photo" id="dph_sub_${i}" title="Drop photo or press Ctrl+V to paste">
+            ${(!displayImgSub && layout === '3:1') ? '<div class="dim-sub-hint">Detail</div>' : ''}
             ${displayImgSub ? `<img loading="lazy" decoding="async" src="${displayImgSub}" onclick="editDimPhoto(${i}, 'sub');event.stopPropagation()" style="cursor:pointer;" title="Click to edit or crop photo">` : `
             <div class="dual-tap-box" ${layout === '3:1' ? 'style="flex-direction:column;"' : ''}>
               <div class="tap-option" ${layout === '3:1' ? 'style="border-right:none; border-bottom:1px dashed var(--border-light);"' : ''} title="Take photo from camera" onclick="triggerNativeCamera(${targetSub})">
@@ -16562,7 +16690,14 @@
         grid.appendChild(div);
       });
 
-      if (!isDimSelectMode) {
+      if (dimStatusFilter !== 'all' && renderedCount === 0) {
+        const emptyDiv = document.createElement('div');
+        emptyDiv.className = 'dim-filter-empty';
+        emptyDiv.innerHTML = `No dimensions match this filter. <button type="button" class="dim-head-btn" style="margin-left:8px;" onclick="setDimStatusFilter('all')">Show all (${dims.length})</button>`;
+        grid.appendChild(emptyDiv);
+      }
+
+      if (!isDimSelectMode && dimStatusFilter === 'all') {
         const addBtn = document.createElement('div'); addBtn.className = 'dim-slot add-dim-btn ignore-drag';
         addBtn.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span style="font-family:var(--font-body); font-weight:600; font-size:12px; margin-top:6px; letter-spacing:0.01em;">Add Dimension</span>`;
         addBtn.onclick = () => addDimSlot();
@@ -16575,7 +16710,7 @@
           grid._sortable.destroy();
           grid._sortable = null;
         }
-        if (!isDimSelectMode) {
+        if (!isDimSelectMode && dimStatusFilter === 'all') {
           grid._sortable = new Sortable(grid, {
             animation: 280,
             easing: 'cubic-bezier(0.25, 1, 0.5, 1)',
@@ -16810,6 +16945,7 @@
 
     function addDimSlot() {
       pushHistory('Add dimension');
+      dimStatusFilter = 'all';
       if (!D.dimensions) D.dimensions = [];
       D.dimensions.push({
         id: 'dim_' + Math.random().toString(36).substr(2, 9),
@@ -17950,10 +18086,13 @@
       const blankCriteria = Math.max(0, totalCriteria - passCriteria - failCriteria - naCriteria);
       const pendingCriteria = totalCriteria - passCriteria; // Gom cả các mục No và các mục chưa tick
 
-      // 4. Dimensions flagged
+      // 4. Dimensions flagged (resolve pending on unmeasured rows)
       const validDims = (d.dimensions || []).filter(dim => dim && (dim.img || dim.imgSub || dim.actual || dim.drawing));
-      const redDims = validDims.filter(dim => dim.color === 'color-red').length;
-      const orangeDims = validDims.filter(dim => dim.color === 'color-orange').length;
+      const dimColorOf = (dim) => (typeof resolveDimensionColor === 'function') ? resolveDimensionColor(dim) : dim.color;
+      const redDims = validDims.filter(dim => dimColorOf(dim) === 'color-red').length;
+      const orangeDims = validDims.filter(dim => dimColorOf(dim) === 'color-orange').length;
+      const bvFileCount = Array.isArray(d.bvAttachments) ? d.bvAttachments.length : 0;
+      const applicableCriteria = Math.max(0, totalCriteria - naCriteria);
 
       return {
         watchCount,
@@ -17961,7 +18100,9 @@
         failedTests,
         passedTests,
         pendingTests,
+        bvFileCount,
         totalCriteria,
+        applicableCriteria,
         checkedCriteria,
         passCriteria,
         failCriteria,
@@ -17971,6 +18112,12 @@
         redDims,
         orangeDims
       };
+    }
+
+    function jumpToSectionById(modId) {
+      if (!D || !Array.isArray(D.modules)) return;
+      const idx = D.modules.findIndex(m => m && m.id === modId);
+      if (idx >= 0) showSection(idx);
     }
 
     function renderOverviewSummary() {
@@ -17992,66 +18139,102 @@
       // trong cùng phiên) rồi vẽ các badge như cũ.
       el.style.display = '';
 
+      const mods = Array.isArray(D.modules) ? D.modules : null;
+      const hasMod = (id) => mods ? mods.some(x => x && x.id === id) : true;
+      const hasTestingMod = mods ? mods.some(x => x && x.id === 'sec_testing') : true;
+      const hasBvTestMod = mods ? mods.some(x => x && x.id === 'sec_bvtest') : false;
+
       // Watch-out badge
       let watchBadge = '';
-      if (m.watchCount > 0) {
-        watchBadge = `<div class="summary-badge badge-danger">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          <span><b>${m.watchCount}</b> Quality Watch-out${m.watchCount > 1 ? 's' : ''}</span>
-        </div>`;
-      } else {
-        watchBadge = `<div class="summary-badge badge-success">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-          <span>0 Watch-outs (Clean)</span>
-        </div>`;
+      if (hasMod('sec_watchout')) {
+        if (m.watchCount > 0) {
+          watchBadge = `<div class="summary-badge summary-badge-link badge-danger" role="button" tabindex="0" onclick="jumpToSectionById('sec_watchout')" title="Jump to Quality Watch Out">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <span><b>${m.watchCount}</b> Quality Watch-out${m.watchCount > 1 ? 's' : ''}</span>
+          </div>`;
+        } else {
+          watchBadge = `<div class="summary-badge summary-badge-link badge-success" role="button" tabindex="0" onclick="jumpToSectionById('sec_watchout')" title="Jump to Quality Watch Out">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>0 Watch-outs (Clean)</span>
+          </div>`;
+        }
       }
 
-      // Testing badge
+      // Testing / BV Test badge (strictly reflects active module tab)
       let testBadge = '';
-      if (m.totalTests === 0) {
-        testBadge = `<div class="summary-badge badge-neutral">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          <span>No Lab Tests</span>
-        </div>`;
-      } else if (m.failedTests > 0) {
-        testBadge = `<div class="summary-badge badge-danger">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-          <span><b>${m.failedTests}/${m.totalTests}</b> Tests Failed</span>
-        </div>`;
-      } else if (m.passedTests === m.totalTests) {
-        testBadge = `<div class="summary-badge badge-success">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-          <span>All Tests Passed (${m.passedTests}/${m.totalTests})</span>
-        </div>`;
-      } else {
-        testBadge = `<div class="summary-badge badge-warning">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          <span><b>${m.passedTests}/${m.totalTests}</b> Passed · ${m.pendingTests || (m.totalTests - m.passedTests)} Pending</span>
-        </div>`;
+      if (hasBvTestMod) {
+        const bvCount = Array.isArray(D.bvAttachments) ? D.bvAttachments.length : (m.bvFileCount || 0);
+        if (bvCount > 0) {
+          testBadge = `<div class="summary-badge summary-badge-link badge-success" role="button" tabindex="0" onclick="jumpToSectionById('sec_bvtest')" title="Jump to BV Test">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>BV Test: <b>${bvCount}</b> File${bvCount > 1 ? 's' : ''}</span>
+          </div>`;
+        } else {
+          testBadge = `<div class="summary-badge summary-badge-link badge-neutral" role="button" tabindex="0" onclick="jumpToSectionById('sec_bvtest')" title="Jump to BV Test">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span>BV Test: 0 Files</span>
+          </div>`;
+        }
+      } else if (hasTestingMod) {
+        if (m.totalTests === 0) {
+          testBadge = `<div class="summary-badge summary-badge-link badge-neutral" role="button" tabindex="0" onclick="jumpToSectionById('sec_testing')" title="Jump to Testing">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>No Lab Tests</span>
+          </div>`;
+        } else if (m.failedTests > 0) {
+          testBadge = `<div class="summary-badge summary-badge-link badge-danger" role="button" tabindex="0" onclick="jumpToSectionById('sec_testing')" title="Jump to Testing">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            <span><b>${m.failedTests}/${m.totalTests}</b> Tests Failed</span>
+          </div>`;
+        } else if (m.passedTests === m.totalTests) {
+          testBadge = `<div class="summary-badge summary-badge-link badge-success" role="button" tabindex="0" onclick="jumpToSectionById('sec_testing')" title="Jump to Testing">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>All Tests Passed (${m.passedTests}/${m.totalTests})</span>
+          </div>`;
+        } else {
+          testBadge = `<div class="summary-badge summary-badge-link badge-warning" role="button" tabindex="0" onclick="jumpToSectionById('sec_testing')" title="Jump to Testing">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span>Tests: <b>${m.passedTests}/${m.totalTests}</b> Passed · ${m.pendingTests || (m.totalTests - m.passedTests)} Pending</span>
+          </div>`;
+        }
       }
 
-      // Checklist badge
+      // Checklist badge (supports N/A denominator and Failed state)
       let checkBadge = '';
-      if (m.totalCriteria === 0) {
-        checkBadge = `<div class="summary-badge badge-neutral"><span>Checklist: 0 Items</span></div>`;
-      } else if (m.passCriteria === m.totalCriteria) {
-        checkBadge = `<div class="summary-badge badge-success">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-          <span>Checklist (${m.totalCriteria}/${m.totalCriteria})</span>
-        </div>`;
-      } else {
-        const pendingCount = m.pendingCriteria !== undefined ? m.pendingCriteria : (m.totalCriteria - m.passCriteria);
-        checkBadge = `<div class="summary-badge badge-warning">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          <span>Checklist: <b>${m.passCriteria}/${m.totalCriteria}</b> (${pendingCount} Pending)</span>
-        </div>`;
+      if (hasMod('sec_checklist')) {
+        const naCount = m.naCriteria || 0;
+        const failCount = m.failCriteria || 0;
+        const applicable = m.applicableCriteria !== undefined ? m.applicableCriteria : Math.max(0, m.totalCriteria - naCount);
+        const pendingCount = m.blankCriteria !== undefined ? m.blankCriteria : Math.max(0, applicable - m.passCriteria - failCount);
+        if (m.totalCriteria === 0) {
+          checkBadge = `<div class="summary-badge summary-badge-link badge-neutral" role="button" tabindex="0" onclick="jumpToSectionById('sec_checklist')" title="Jump to Check List"><span>Checklist: 0 Items</span></div>`;
+        } else if (failCount > 0) {
+          const extra = [
+            pendingCount > 0 ? `${pendingCount} Pending` : '',
+            naCount > 0 ? `${naCount} N/A` : ''
+          ].filter(Boolean).join(' · ');
+          checkBadge = `<div class="summary-badge summary-badge-link badge-danger" role="button" tabindex="0" onclick="jumpToSectionById('sec_checklist')" title="Jump to Check List">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+            <span>Checklist: <b>${m.passCriteria}/${applicable}</b> · ${failCount} Failed${extra ? ` · ${extra}` : ''}</span>
+          </div>`;
+        } else if (applicable > 0 && m.passCriteria === applicable) {
+          checkBadge = `<div class="summary-badge summary-badge-link badge-success" role="button" tabindex="0" onclick="jumpToSectionById('sec_checklist')" title="Jump to Check List">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Checklist (${m.passCriteria}/${applicable}${naCount > 0 ? `, ${naCount} N/A` : ''})</span>
+          </div>`;
+        } else {
+          checkBadge = `<div class="summary-badge summary-badge-link badge-warning" role="button" tabindex="0" onclick="jumpToSectionById('sec_checklist')" title="Jump to Check List">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <span>Checklist: <b>${m.passCriteria}/${applicable}</b> (${pendingCount} Pending${naCount > 0 ? `, ${naCount} N/A` : ''})</span>
+          </div>`;
+        }
       }
 
-      // Dimension status badge (optional but super valuable)
+      // Dimension status badge
       let dimBadge = '';
-      if (m.redDims > 0 || m.orangeDims > 0) {
+      if (hasMod('sec_dimensions') && (m.redDims > 0 || m.orangeDims > 0)) {
         const totalIssue = m.redDims + m.orangeDims;
-        dimBadge = `<div class="summary-badge badge-warning">
+        dimBadge = `<div class="summary-badge summary-badge-link badge-warning" role="button" tabindex="0" onclick="jumpToSectionById('sec_dimensions')" title="Jump to Dimensions">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           <span><b>${totalIssue}</b> Dim Issue${totalIssue > 1 ? 's' : ''}</span>
         </div>`;
@@ -18673,14 +18856,18 @@
       renderRecapAutoSummary();
       window.scrollTo(0, 0);
 
-      // Auto-scroll the active tab into center view so headers never get lost
+      // Auto-scroll the active tab into view so edge tabs are never clipped
       if (tab) {
         const wrap = document.getElementById('tabsScroll') || document.getElementById('tabsWrap');
         if (wrap) {
-          const wrapRect = wrap.getBoundingClientRect();
-          const tabRect = tab.getBoundingClientRect();
-          const offset = (tabRect.left - wrapRect.left) - (wrap.clientWidth / 2) + (tabRect.width / 2);
-          wrap.scrollBy({ left: offset, behavior: 'smooth' });
+          if (curSec >= D.modules.length - 1) {
+            wrap.scrollTo({ left: wrap.scrollWidth, behavior: 'smooth' });
+          } else {
+            const wrapRect = wrap.getBoundingClientRect();
+            const tabRect = tab.getBoundingClientRect();
+            const offset = (tabRect.left - wrapRect.left) - (wrap.clientWidth / 2) + (tabRect.width / 2);
+            wrap.scrollBy({ left: offset, behavior: 'smooth' });
+          }
         }
       }
     }
@@ -19425,6 +19612,7 @@
         navPush(navDepth + 1, { reportId: id });
 
         curSec = 0;
+        dimStatusFilter = 'all';
         isDimSelectMode = false;
         selectedDimIndices.clear();
         resetHistory();
@@ -19686,6 +19874,7 @@
     function setSaveStateText(text) {
       saveStateFullText = text;
       renderSaveStateText();
+      fileUpdateDot();
     }
 
     if (typeof saveStatePhoneQuery.addEventListener === 'function') {
@@ -19712,8 +19901,12 @@
     function fileUpdateDot() {
       const dot = document.getElementById('fileDirtyDot');
       if (!dot) return;
-      dot.style.display = (D && D.id && D._fileDirty) ? 'inline' : 'none';
-      if (!D || !D.id) setSaveStateText('');
+      const isSavedText = /^(✓ |Saved |Đã lưu )/.test(saveStateFullText || '');
+      dot.style.display = (D && D.id && D._fileDirty && !isSavedText) ? 'inline' : 'none';
+      if (!D || !D.id) {
+        saveStateFullText = '';
+        renderSaveStateText();
+      }
     }
 
     function markFileDirty() {
@@ -23610,6 +23803,7 @@
 
     function toggleAccountMenu(event) {
       if (event) { event.preventDefault(); event.stopPropagation(); }
+      if (typeof closeWorkspaceMenu === 'function') closeWorkspaceMenu();
       const dd = document.getElementById('accountDropdown');
       const btn = document.getElementById('btnAccountMenu');
       if (!dd) return;
@@ -24582,7 +24776,7 @@
     initI18n();
     bootAuth();
   </script>
-  <div id="appVersionMark" aria-hidden="true" style="position:fixed;right:10px;bottom:calc(8px + env(safe-area-inset-bottom, 0px));z-index:900;pointer-events:none;font-family:var(--font-body,-apple-system,sans-serif);font-size:10px;font-weight:600;letter-spacing:.05em;color:rgba(95,105,100,.85);background:rgba(255,255,255,.85);border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:2px 7px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);">[V5.0.1]</div>
+  <div id="appVersionMark" aria-hidden="true" style="position:fixed;right:10px;bottom:calc(8px + env(safe-area-inset-bottom, 0px));z-index:900;pointer-events:none;font-family:var(--font-body,-apple-system,sans-serif);font-size:10px;font-weight:600;letter-spacing:.05em;color:rgba(95,105,100,.85);background:rgba(255,255,255,.85);border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:2px 7px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);">[V5.0.2]</div>
 </body>
 
 </html>
