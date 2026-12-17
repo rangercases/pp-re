@@ -9252,7 +9252,7 @@
       });
     }
 
-    const APP_VERSION = 'v5.0.2';
+    const APP_VERSION = 'v5.0.3';
 
     // ── SAO LƯU TOÀN BỘ CƠ SỞ DỮ LIỆU (BACKUP ALL) ──
     async function backupDatabase() {
@@ -21682,8 +21682,9 @@
           });
           if (!hit || !hit.result) return null;
           const rl = String(hit.result).toLowerCase();
-          if (rl === 'pass') return { label: 'PASS', rgb: [46, 125, 50] };
-          if (rl === 'fail') return { label: 'FAIL', rgb: [192, 57, 43] };
+          const matchedTest = String(hit.test || '').trim();
+          if (rl === 'pass') return { label: 'PASS', rgb: [34, 115, 45], bg: [235, 246, 237], matchedTest };
+          if (rl === 'fail') return { label: 'FAIL', rgb: [185, 42, 34], bg: [253, 237, 236], matchedTest };
           return null;
         };
         const actOf = (p) => (showActions && p && woActionMeta(p.action)) ? p.action : null;
@@ -21773,40 +21774,107 @@
         const padX = classicCard ? 2.8 : 0;
         let _curCapRaw = '';
 
+        const parseTestingCaption = (rawStr, textW) => {
+          const clean = String(rawStr || '').trim().replace(/\u2014/g, '-');
+          const badge = lookupTestingBadge(clean);
+          let titlePart = '';
+          let detailPart = '';
+          if (clean) {
+            const nlLines = clean.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            const head = nlLines[0] || '';
+            const tail = nlLines.slice(1).join(' - ');
+            if (badge && badge.matchedTest && head.toLowerCase().startsWith(badge.matchedTest.toLowerCase()) && head.length > badge.matchedTest.length) {
+              const rest = head.slice(badge.matchedTest.length).replace(/^[\s\-:]+/, '').trim();
+              titlePart = head.slice(0, badge.matchedTest.length).trim();
+              detailPart = [rest, tail].filter(Boolean).join(' - ');
+            } else if (head.indexOf(' - ') > 0) {
+              const splitAt = head.indexOf(' - ');
+              titlePart = head.slice(0, splitAt).trim();
+              detailPart = [head.slice(splitAt + 3).trim(), tail].filter(Boolean).join(' - ');
+            } else {
+              titlePart = head;
+              detailPart = tail;
+            }
+          }
+          const badgeReserve = badge ? 12.0 : 0;
+          doc.setFont(fontFam, 'bold'); doc.setFontSize(7.2);
+          const tLines = titlePart ? doc.splitTextToSize(titlePart, Math.max(24, textW - badgeReserve)) : [];
+          doc.setFont(fontFam, 'normal'); doc.setFontSize(6.9);
+          const dLines = detailPart ? doc.splitTextToSize(detailPart, Math.max(24, textW)) : [];
+          const hasAny = tLines.length > 0 || dLines.length > 0 || !!badge;
+          const capH = hasAny
+            ? (4.2 + (Math.max(1, tLines.length) - 1) * 3.3 + (dLines.length > 0 ? (0.4 + dLines.length * 3.1) : 0) + 3.0)
+            : 0;
+          return { badge, tLines, dLines, capH };
+        };
+
+        const drawTestingPillBadge = (badge, rightX, baselineY) => {
+          if (!badge) return;
+          doc.setFont(fontFam, 'bold'); doc.setFontSize(6.6);
+          const tw = doc.getTextWidth(badge.label);
+          const pw = tw + 3.6;
+          const ph = 3.8;
+          const bx = rightX - pw;
+          const by = baselineY - 2.95;
+          if (badge.bg) {
+            doc.setFillColor(...badge.bg);
+            doc.rect(bx, by, pw, ph, 'F');
+          }
+          doc.setTextColor(...badge.rgb);
+          doc.text(badge.label, bx + 1.8, baselineY - 0.15);
+        };
+
+        const getSinglePhotoRatio = (p) => {
+          if (!p || !p.img || p.imgSub || (p.photoLayout && p.photoLayout !== 'single')) return null;
+          const s = (pdfImageMap && pdfImageMap.get(p.img)) || p.img;
+          try {
+            const pr = doc.getImageProperties(s);
+            if (pr && pr.width && pr.height) return pr.width / pr.height;
+          } catch (e) { }
+          return null;
+        };
+
+        const naturalCardW = (p, maxW, maxH) => {
+          if (!p || !p.img) return 0;
+          const layout = p.photoLayout || (p.imgSub ? '3:1' : 'single');
+          const s1 = (pdfImageMap && pdfImageMap.get(p.img)) || p.img;
+          const s2 = p.imgSub ? ((pdfImageMap && pdfImageMap.get(p.imgSub)) || p.imgSub) : null;
+          try {
+            const p1 = doc.getImageProperties(s1);
+            if (!p1 || !p1.width || !p1.height) return maxW;
+            const r1 = p1.width / p1.height;
+            if (s2 && (layout === '1:1' || layout === '3:1')) {
+              const p2 = doc.getImageProperties(s2);
+              if (p2 && p2.width && p2.height) {
+                const r2 = p2.width / p2.height;
+                const ph = Math.min(maxH, (maxW - 1.5) / (r1 + r2));
+                return Math.min(maxW, ph * (r1 + r2) + 1.5);
+              }
+            }
+            const h = Math.min(maxH, maxW / r1);
+            return Math.min(maxW, h * r1);
+          } catch (e) { }
+          return maxW;
+        };
+
         const drawCaption = (lines, px, targetW, capY) => {
           if (!lines || lines.length === 0) return;
           if (framelessTesting) {
             const rawStr = (_curCapRaw || lines.join(' ')).trim();
-            const badge = lookupTestingBadge(rawStr);
-            const rightX = (_lastCardBounds && _lastCardBounds.w > 20) ? (_lastCardBounds.x + _lastCardBounds.w) : (px + targetW);
-            const availW = Math.max(30, rightX - px);
-            const badgeW = badge ? 9.5 : 0;
-            const splitAt = rawStr.indexOf(' - ');
-            if (splitAt > 0) {
-              const titlePart = rawStr.slice(0, splitAt).trim();
-              const detailPart = rawStr.slice(splitAt + 3).trim();
-              doc.setFont(fontFam, 'bold'); doc.setFontSize(7.2); doc.setTextColor(17, 17, 17);
-              doc.text(titlePart, px, capY, { maxWidth: availW - badgeW });
-              if (badge) {
-                doc.setFont(fontFam, 'bold'); doc.setFontSize(7.0); doc.setTextColor(...badge.rgb);
-                doc.text(badge.label, rightX, capY, { align: 'right' });
-              }
-              if (detailPart) {
-                doc.setFont(fontFam, 'normal'); doc.setFontSize(7.0); doc.setTextColor(85, 85, 85);
-                const detLines = doc.splitTextToSize(detailPart, availW);
-                doc.text(detLines[0], px, capY + 3.5);
-              }
-            } else {
-              doc.setFont(fontFam, 'bold'); doc.setFontSize(7.2); doc.setTextColor(17, 17, 17);
-              const tLines = doc.splitTextToSize(rawStr, availW - badgeW);
-              doc.text(tLines[0], px, capY);
-              if (tLines.length > 1) {
-                doc.setFont(fontFam, 'normal'); doc.setFontSize(7.0); doc.setTextColor(68, 68, 68);
-                doc.text(tLines[1], px, capY + 3.5);
-              }
-              if (badge) {
-                doc.setFont(fontFam, 'bold'); doc.setFontSize(7.0); doc.setTextColor(...badge.rgb);
-                doc.text(badge.label, rightX, capY, { align: 'right' });
+            const parsed = parseTestingCaption(rawStr, targetW);
+            const lineH = 3.3;
+            doc.setFont(fontFam, 'bold'); doc.setFontSize(7.2); doc.setTextColor(17, 17, 17);
+            for (let li = 0; li < parsed.tLines.length; li++) {
+              doc.text(parsed.tLines[li], px, capY + li * lineH);
+            }
+            if (parsed.badge) {
+              drawTestingPillBadge(parsed.badge, px + targetW, capY);
+            }
+            if (parsed.dLines.length > 0) {
+              const detY = capY + Math.max(1, parsed.tLines.length) * lineH + 0.3;
+              doc.setFont(fontFam, 'normal'); doc.setFontSize(6.9); doc.setTextColor(85, 85, 85);
+              for (let di = 0; di < parsed.dLines.length; di++) {
+                doc.text(parsed.dLines[di], px, detY + di * 3.1);
               }
             }
             return;
@@ -21834,7 +21902,23 @@
         const nonFullPhotos = photos.filter(q => !(q && (q.fullWidth || q.photoSize === 'full')));
         const commentedCount = nonFullPhotos.filter(hasComment).length;
         const hasLongComment = nonFullPhotos.some(q => hasComment(q) && q.caption.trim().length > 65);
-        const useEditorialSection = !framelessTesting && nonFullPhotos.length > 0 && (commentedCount * 2 >= nonFullPhotos.length || hasLongComment);
+        const hasDescriptiveCap = (q) => hasComment(q) && q.caption.trim().length >= 35;
+        const avgCapLen = commentedCount > 0
+          ? nonFullPhotos.reduce((s, q) => s + (hasComment(q) ? q.caption.trim().length : 0), 0) / commentedCount
+          : 0;
+        const useEditorialSection = !framelessTesting && nonFullPhotos.length > 0 && (
+          hasLongComment ||
+          (commentedCount === nonFullPhotos.length && avgCapLen >= 28) ||
+          (commentedCount * 2 >= nonFullPhotos.length && nonFullPhotos.some(hasDescriptiveCap))
+        );
+        const maxEditorialH = 49;
+        let editorialPhotoW = 108;
+        if (useEditorialSection) {
+          const natWs = nonFullPhotos.map(q => naturalCardW(q, 108, maxEditorialH)).filter(w => w > 10);
+          if (natWs.length > 0) {
+            editorialPhotoW = Math.min(108, Math.max(74, Math.ceil(Math.max(...natWs) + 2)));
+          }
+        }
         let issueIdx = 0;
         let i = 0;
         while (i < photos.length) {
@@ -21849,7 +21933,9 @@
             doc.setFontSize(8.5);
             const capLines = (p0 && p0.caption && p0.caption.trim()) ? doc.splitTextToSize(p0.caption.trim(), textW) : [];
             const act0 = actOf(p0);
-            const captionH = slotCapBlockH(capLines.length, act0);
+            const captionH = framelessTesting
+              ? (parseTestingCaption((p0 && p0.caption) || '', fullW).capH + 1.5)
+              : slotCapBlockH(capLines.length, act0);
             // Recap Watch Out: hàng đo theo chiều cao ảnh thật của slot;
             // section khác giữ rowCardH như trước.
             const rowTotalH = (showActions ? estContentH(p0, fullW, rowCardH) : rowCardH) + captionH + gapY;
@@ -21888,23 +21974,22 @@
             y += rowTotalH;
             i++;
           } else if (useEditorialSection) {
-            // ══════════════ NHÁNH 1.5: OPTION A EDITORIAL ISSUE ROW (1 SECTION = 1 BỐ CỤC) ══════════════
-            const issuePhotoW = 108;
-            const issueGutter = 7;
+            // ══════════════ NHÁNH 1.5: TIGHT EDITORIAL ISSUE ROW (1 SECTION = 1 BỐ CỤC) ══════════════
+            const issuePhotoW = editorialPhotoW;
+            const issueGutter = 8;
             const issueTextX = M + issuePhotoW + issueGutter;
             const issueTextW = fullW - issuePhotoW - issueGutter;
-            const maxIssueH = 49;
+            const maxIssueH = maxEditorialH;
             const natIssueH = naturalCardH(p0, issuePhotoW, maxIssueH);
             const issuePhotoH = Math.max(24, Math.min(maxIssueH, natIssueH));
 
-            issueIdx++;
-            const numLabel = String(issueIdx).padStart(2, '0');
             const rawCap = (p0 && p0.caption) ? p0.caption.trim().replace(/\u2014/g, '-') : '';
             doc.setFont(fontFam, 'normal');
             doc.setFontSize(8.8);
             const capLines = rawCap ? doc.splitTextToSize(rawCap, issueTextW) : [];
             const act0 = actOf(p0);
-            const textBlockH = 8.6 + capLines.length * 4.2 + (act0 ? 8.5 : 0);
+            const hasRightContent = capLines.length > 0 || !!act0;
+            const textBlockH = hasRightContent ? (8.6 + capLines.length * 4.2 + (act0 ? 8.5 : 0)) : 0;
             const rowBodyH = Math.max(issuePhotoH, textBlockH);
             const padBottom = 4.0;
             const hasMore = i + 1 < photos.length;
@@ -21920,21 +22005,25 @@
             renderCard(p0, M, py, issuePhotoW, issuePhotoH, { topAlign: true });
             _activeFrameless = false;
 
-            doc.setFont(fontFam, 'bold');
-            doc.setFontSize(8.0);
-            doc.setTextColor(120, 120, 120);
-            doc.text(numLabel, issueTextX, py + 3.4, { charSpace: 0.2 });
+            if (hasRightContent) {
+              issueIdx++;
+              const numLabel = String(issueIdx).padStart(2, '0');
+              doc.setFont(fontFam, 'bold');
+              doc.setFontSize(8.0);
+              doc.setTextColor(120, 120, 120);
+              doc.text(numLabel, issueTextX, py + 3.4, { charSpace: 0.2 });
 
-            if (capLines.length > 0) {
-              doc.setFont(fontFam, 'normal');
-              doc.setFontSize(8.8);
-              doc.setTextColor(24, 24, 24);
-              for (let li = 0; li < capLines.length; li++) {
-                doc.text(capLines[li], issueTextX, py + 8.6 + li * 4.2);
+              if (capLines.length > 0) {
+                doc.setFont(fontFam, 'normal');
+                doc.setFontSize(8.8);
+                doc.setTextColor(24, 24, 24);
+                for (let li = 0; li < capLines.length; li++) {
+                  doc.text(capLines[li], issueTextX, py + 8.6 + li * 4.2);
+                }
               }
-            }
-            if (act0) {
-              drawActionChip(issueTextX, py + 8.6 + capLines.length * 4.2 + 0.6, actionChipMeta(act0));
+              if (act0) {
+                drawActionChip(issueTextX, py + 8.6 + capLines.length * 4.2 + 0.6, actionChipMeta(act0));
+              }
             }
             if (hasMore) {
               doc.setDrawColor(226, 226, 226);
@@ -21944,6 +22033,121 @@
 
             y += rowBodyH + padBottom + nextGap;
             i++;
+          } else if (framelessTesting) {
+            // ══════════════ NHÁNH 1.6: OPTION T1 STRUCTURED TESTING CARD GRID ══════════════
+            const rowPhotos = [];
+            while (rowPhotos.length < GRID_COLS && i + rowPhotos.length < photos.length) {
+              const q = photos[i + rowPhotos.length];
+              if (q && (q.fullWidth || q.photoSize === 'full')) break;
+              rowPhotos.push(q);
+            }
+            const allSingleInRow = rowPhotos.every(q => q && !q.imgSub && (q.photoLayout || 'single') === 'single');
+            const testingFreshRow = (y <= 34);
+            let rowImgH = testingFreshRow ? (allSingleInRow ? 54 : 44) : (allSingleInRow ? 48 : 37);
+            const cardTextPadX = 2.6;
+            const cardInnerTextW = gw - cardTextPadX * 2;
+            const parsedArr = rowPhotos.map(q => parseTestingCaption((q && q.caption) || '', cardInnerTextW));
+            const rowCapZoneH = Math.max(0, ...parsedArr.map(c => c.capH));
+            const cardGapY = 4.5;
+
+            if (y + rowImgH + rowCapZoneH + cardGapY > BOTTOM_LIMIT) {
+              addHeader(headerTitle);
+              rowImgH = allSingleInRow ? 54 : 44;
+            }
+
+            const py = y;
+            const imgPad = 2.0;
+            rowPhotos.forEach((q, k) => {
+              const px = M + k * (gw + gapX);
+              const parsed = parsedArr[k];
+              // Soft paper photo mat (consistent with Page 3-4 Dimension cards)
+              doc.setFillColor(249, 248, 246);
+              doc.rect(px, py, gw, rowImgH, 'F');
+
+              const layout = (q && q.photoLayout) || (q && q.imgSub ? '3:1' : 'single');
+              const innerX = px + imgPad;
+              const innerY = py + imgPad;
+              const innerW = gw - imgPad * 2;
+              const innerH = rowImgH - imgPad * 2;
+              if (q && q.img && q.imgSub && layout !== 'single') {
+                renderBalancedPhotoPair(q.img, q.imgSub, innerX, innerY, innerW, innerH, { frameless: true });
+              } else if (q && q.img) {
+                addImg(q.img, innerX, innerY, innerW, innerH);
+              } else if (q && q.imgSub) {
+                addImg(q.imgSub, innerX, innerY, innerW, innerH);
+              }
+
+              if (rowCapZoneH > 0) {
+                doc.setDrawColor(228, 228, 228);
+                doc.setLineWidth(0.18);
+                doc.line(px, py + rowImgH, px + gw, py + rowImgH);
+
+                const tx = px + cardTextPadX;
+                const ty = py + rowImgH + 4.2;
+                doc.setFont(fontFam, 'bold'); doc.setFontSize(7.2); doc.setTextColor(17, 17, 17);
+                for (let li = 0; li < parsed.tLines.length; li++) {
+                  doc.text(parsed.tLines[li], tx, ty + li * 3.3);
+                }
+                if (parsed.badge) {
+                  drawTestingPillBadge(parsed.badge, px + gw - 2.4, ty);
+                }
+                if (parsed.dLines.length > 0) {
+                  const detY = ty + Math.max(1, parsed.tLines.length) * 3.3 + 0.3;
+                  doc.setFont(fontFam, 'normal'); doc.setFontSize(6.9); doc.setTextColor(85, 85, 85);
+                  for (let di = 0; di < parsed.dLines.length; di++) {
+                    doc.text(parsed.dLines[di], tx, detY + di * 3.1);
+                  }
+                }
+              }
+
+              doc.setDrawColor(205, 205, 205);
+              doc.setLineWidth(0.22);
+              doc.rect(px, py, gw, rowImgH + rowCapZoneH, 'S');
+            });
+
+            y += rowImgH + rowCapZoneH + cardGapY;
+            i += rowPhotos.length;
+          } else if (!showActions && i + 1 < photos.length && !(photos[i + 1] && (photos[i + 1].fullWidth || photos[i + 1].photoSize === 'full')) && getSinglePhotoRatio(p0) && getSinglePhotoRatio(photos[i + 1]) && (photos.length === 2 || Math.abs(getSinglePhotoRatio(p0) - getSinglePhotoRatio(photos[i + 1])) > 0.25)) {
+            // ══════════════ NHÁNH 1.7: OPTION A2 PROPORTIONAL EQUAL-HEIGHT ROW ══════════════
+            const p1 = photos[i + 1];
+            const r0 = getSinglePhotoRatio(p0);
+            const r1 = getSinglePhotoRatio(p1);
+            const propMaxH = photos.length <= 2 ? 86 : (photos.length <= 4 ? 64 : 54);
+            const propH = Math.max(30, Math.min(propMaxH, (fullW - gapX) / (r0 + r1)));
+            const w0 = propH * r0;
+            const w1 = propH * r1;
+            const xs = [M, M + w0 + gapX];
+            const ws = [w0, w1];
+            const pair = [p0, p1];
+
+            doc.setFont(fontFam, 'normal');
+            doc.setFontSize(8.2);
+            const propCaps = pair.map((q, k) => {
+              const raw = (q && q.caption && q.caption.trim()) ? q.caption.trim().replace(/\u2014/g, '-') : '';
+              return raw ? doc.splitTextToSize(raw, Math.max(24, ws[k])) : [];
+            });
+            const maxPropCapLines = Math.max(0, ...propCaps.map(a => a.length));
+            const propCapBlockH = maxPropCapLines > 0 ? (maxPropCapLines * 3.7 + 3.2) : 0;
+
+            if (y + propH + propCapBlockH + gapY > BOTTOM_LIMIT) {
+              addHeader(headerTitle);
+            }
+
+            const py = y;
+            pair.forEach((q, k) => {
+              addImg(q.img, xs[k], py, ws[k], propH, { alignLeft: true, alignTop: true });
+              if (propCaps[k].length > 0) {
+                doc.setFont(fontFam, 'normal');
+                doc.setFontSize(8.2);
+                doc.setTextColor(34, 34, 34);
+                for (let li = 0; li < propCaps[k].length; li++) {
+                  doc.text(propCaps[k][li], xs[k], py + propH + 4.2 + li * 3.7);
+                }
+              }
+            });
+
+            y += propH + propCapBlockH + gapY;
+            i += 2;
           } else {
             // ══════════════ NHÁNH 2: GRID_COLS THẺ MỘT HÀNG (v4.13.11) ══════════════
             const rowPhotos = [];
@@ -24776,7 +24980,7 @@
     initI18n();
     bootAuth();
   </script>
-  <div id="appVersionMark" aria-hidden="true" style="position:fixed;right:10px;bottom:calc(8px + env(safe-area-inset-bottom, 0px));z-index:900;pointer-events:none;font-family:var(--font-body,-apple-system,sans-serif);font-size:10px;font-weight:600;letter-spacing:.05em;color:rgba(95,105,100,.85);background:rgba(255,255,255,.85);border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:2px 7px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);">[V5.0.2]</div>
+  <div id="appVersionMark" aria-hidden="true" style="position:fixed;right:10px;bottom:calc(8px + env(safe-area-inset-bottom, 0px));z-index:900;pointer-events:none;font-family:var(--font-body,-apple-system,sans-serif);font-size:10px;font-weight:600;letter-spacing:.05em;color:rgba(95,105,100,.85);background:rgba(255,255,255,.85);border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:2px 7px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);">[V5.0.3]</div>
 </body>
 
 </html>
