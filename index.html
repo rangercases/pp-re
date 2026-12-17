@@ -9252,7 +9252,7 @@
       });
     }
 
-    const APP_VERSION = 'v5.0.3';
+    const APP_VERSION = 'v5.0.4';
 
     // ── SAO LƯU TOÀN BỘ CƠ SỞ DỮ LIỆU (BACKUP ALL) ──
     async function backupDatabase() {
@@ -22046,8 +22046,8 @@
             let rowImgH = testingFreshRow ? (allSingleInRow ? 54 : 44) : (allSingleInRow ? 48 : 37);
             const cardTextPadX = 2.6;
             const cardInnerTextW = gw - cardTextPadX * 2;
-            const parsedArr = rowPhotos.map(q => parseTestingCaption((q && q.caption) || '', cardInnerTextW));
-            const rowCapZoneH = Math.max(0, ...parsedArr.map(c => c.capH));
+            let parsedArr = rowPhotos.map(q => parseTestingCaption((q && q.caption) || '', cardInnerTextW));
+            let rowCapZoneH = Math.max(0, ...parsedArr.map(c => c.capH));
             const cardGapY = 4.5;
 
             if (y + rowImgH + rowCapZoneH + cardGapY > BOTTOM_LIMIT) {
@@ -22055,19 +22055,27 @@
               rowImgH = allSingleInRow ? 54 : 44;
             }
 
+            const isFreshOrphanCard = (y <= 34) && rowPhotos.length === 1 && (i + rowPhotos.length === photos.length);
+            const cardW = isFreshOrphanCard ? fullW : gw;
+            if (isFreshOrphanCard) {
+              rowImgH = allSingleInRow ? 78 : 80;
+              parsedArr = rowPhotos.map(q => parseTestingCaption((q && q.caption) || '', cardW - cardTextPadX * 2));
+              rowCapZoneH = Math.max(0, ...parsedArr.map(c => c.capH));
+            }
+
             const py = y;
             const imgPad = 2.0;
             rowPhotos.forEach((q, k) => {
-              const px = M + k * (gw + gapX);
+              const px = M + k * (cardW + gapX);
               const parsed = parsedArr[k];
               // Soft paper photo mat (consistent with Page 3-4 Dimension cards)
               doc.setFillColor(249, 248, 246);
-              doc.rect(px, py, gw, rowImgH, 'F');
+              doc.rect(px, py, cardW, rowImgH, 'F');
 
               const layout = (q && q.photoLayout) || (q && q.imgSub ? '3:1' : 'single');
               const innerX = px + imgPad;
               const innerY = py + imgPad;
-              const innerW = gw - imgPad * 2;
+              const innerW = cardW - imgPad * 2;
               const innerH = rowImgH - imgPad * 2;
               if (q && q.img && q.imgSub && layout !== 'single') {
                 renderBalancedPhotoPair(q.img, q.imgSub, innerX, innerY, innerW, innerH, { frameless: true });
@@ -22080,7 +22088,7 @@
               if (rowCapZoneH > 0) {
                 doc.setDrawColor(228, 228, 228);
                 doc.setLineWidth(0.18);
-                doc.line(px, py + rowImgH, px + gw, py + rowImgH);
+                doc.line(px, py + rowImgH, px + cardW, py + rowImgH);
 
                 const tx = px + cardTextPadX;
                 const ty = py + rowImgH + 4.2;
@@ -22089,7 +22097,7 @@
                   doc.text(parsed.tLines[li], tx, ty + li * 3.3);
                 }
                 if (parsed.badge) {
-                  drawTestingPillBadge(parsed.badge, px + gw - 2.4, ty);
+                  drawTestingPillBadge(parsed.badge, px + cardW - 2.4, ty);
                 }
                 if (parsed.dLines.length > 0) {
                   const detY = ty + Math.max(1, parsed.tLines.length) * 3.3 + 0.3;
@@ -22102,12 +22110,12 @@
 
               doc.setDrawColor(205, 205, 205);
               doc.setLineWidth(0.22);
-              doc.rect(px, py, gw, rowImgH + rowCapZoneH, 'S');
+              doc.rect(px, py, cardW, rowImgH + rowCapZoneH, 'S');
             });
 
             y += rowImgH + rowCapZoneH + cardGapY;
             i += rowPhotos.length;
-          } else if (!showActions && i + 1 < photos.length && !(photos[i + 1] && (photos[i + 1].fullWidth || photos[i + 1].photoSize === 'full')) && getSinglePhotoRatio(p0) && getSinglePhotoRatio(photos[i + 1]) && (photos.length === 2 || Math.abs(getSinglePhotoRatio(p0) - getSinglePhotoRatio(photos[i + 1])) > 0.25)) {
+          } else if (!showActions && photos.length === 2 && i === 0 && !(photos[1] && (photos[1].fullWidth || photos[1].photoSize === 'full')) && getSinglePhotoRatio(p0) && getSinglePhotoRatio(photos[1])) {
             // ══════════════ NHÁNH 1.7: OPTION A2 PROPORTIONAL EQUAL-HEIGHT ROW ══════════════
             const p1 = photos[i + 1];
             const r0 = getSinglePhotoRatio(p0);
@@ -24980,7 +24988,7 @@
     initI18n();
     bootAuth();
   </script>
-  <div id="appVersionMark" aria-hidden="true" style="position:fixed;right:10px;bottom:calc(8px + env(safe-area-inset-bottom, 0px));z-index:900;pointer-events:none;font-family:var(--font-body,-apple-system,sans-serif);font-size:10px;font-weight:600;letter-spacing:.05em;color:rgba(95,105,100,.85);background:rgba(255,255,255,.85);border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:2px 7px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);">[V5.0.3]</div>
+  <div id="appVersionMark" aria-hidden="true" style="position:fixed;right:10px;bottom:calc(8px + env(safe-area-inset-bottom, 0px));z-index:900;pointer-events:none;font-family:var(--font-body,-apple-system,sans-serif);font-size:10px;font-weight:600;letter-spacing:.05em;color:rgba(95,105,100,.85);background:rgba(255,255,255,.85);border:1px solid rgba(0,0,0,.06);border-radius:999px;padding:2px 7px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);">[V5.0.4]</div>
 </body>
 
 </html>
